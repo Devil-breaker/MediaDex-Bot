@@ -16,12 +16,6 @@ export function escapeHtml(text: string): string {
   })[character] ?? character);
 }
 
-function scoreBlock(ratings: Rating[]): string {
-  const rows = formatRatingLines(ratings);
-  if (rows.length === 0) return "";
-  return `\n\`${rows[0]}\``;
-}
-
 function statusLabel(details: TmdbDetails, kind: MediaKind): string {
   const status = details.status?.trim();
   if (kind === "movie") {
@@ -33,12 +27,32 @@ function statusLabel(details: TmdbDetails, kind: MediaKind): string {
   return status || "Unknown";
 }
 
+function leadCredits(details: TmdbDetails, kind: MediaKind): { label: string; names: string } {
+  if (kind === "tv") {
+    const creators = details.created_by?.map((creator) => creator.name).filter(Boolean).slice(0, 3) ?? [];
+    if (creators.length) return { label: "Created by", names: creators.join(", ") };
+  }
+  const directors = details.credits?.crew?.filter((credit) => credit.job === "Director").map((credit) => credit.name).slice(0, 3) ?? [];
+  return { label: "Director", names: directors.join(", ") || "Not listed" };
+}
+
 export function formatMovieRuntime(minutes: number | null | undefined): string {
   if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0) return "Not listed";
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   if (hours === 0) return `${remainder}m`;
   return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
+}
+
+function formatEpisodeRuntime(values: number[] | undefined): string {
+  const durations = (values ?? []).filter((minutes) => Number.isFinite(minutes) && minutes > 0);
+  if (durations.length === 0) return "Not listed";
+  const shortest = Math.min(...durations);
+  const longest = Math.max(...durations);
+  const range = shortest === longest
+    ? formatMovieRuntime(shortest)
+    : `${formatMovieRuntime(shortest)}–${formatMovieRuntime(longest)}`;
+  return `${range} per episode`;
 }
 
 function overviewBlock(text: string): string {
@@ -63,7 +77,7 @@ export function resultLabel(result: TmdbSearchResult): string {
 export function formatDetailCaption(
   details: TmdbDetails,
   kind: MediaKind,
-  ratings: Rating[],
+  _ratings: Rating[],
   overviewLimit = 600,
   maxLength = 1_020,
 ): string {
@@ -72,19 +86,26 @@ export function formatDetailCaption(
   const genres = details.genres?.map((genre) => genre.name).join(", ") || "Not listed";
   const countries = details.production_countries?.map((country) => country.name).join(", ") || details.origin_country?.join(", ") || "Not listed";
   const languages = details.spoken_languages?.map((language) => language.english_name || language.name).filter(Boolean).join(", ") || "Not listed";
-  const directors = details.credits?.crew?.filter((credit) => credit.job === "Director").map((credit) => credit.name).slice(0, 3).join(", ") || "Not listed";
-  const runtime = kind === "movie" ? formatMovieRuntime(details.runtime) : undefined;
+  const lead = leadCredits(details, kind);
+  const runtime = kind === "movie" ? formatMovieRuntime(details.runtime) : formatEpisodeRuntime(details.episode_run_time);
   const header = [
     `*${escapeMarkdownV2(title)}${year ? ` \\(${escapeMarkdownV2(year)}\\)` : ""}*`,
     `*Type:* ${kind === "movie" ? "Movie" : "Series"}`,
     `*Status:* ${escapeMarkdownV2(statusLabel(details, kind))}`,
-    ...(runtime ? [`*Runtime:* ${escapeMarkdownV2(runtime)}`] : []),
+    ...(kind === "movie"
+      ? [`*Runtime:* ${escapeMarkdownV2(runtime)}`]
+      : [
+        `*Runtime per Episode:* ${escapeMarkdownV2(runtime)}`,
+        `*Seasons:* ${details.number_of_seasons ?? "Not listed"}`,
+        `*Episodes:* ${details.number_of_episodes ?? "Not listed"}`,
+      ]),
     `*Genres:* ${escapeMarkdownV2(genres)}`,
     `*Country:* ${escapeMarkdownV2(countries)}`,
     `*Language:* ${escapeMarkdownV2(languages)}`,
-    `*Director:* ${escapeMarkdownV2(directors)}`,
+    `*${lead.label}:* ${escapeMarkdownV2(lead.names)}`,
   ].join("\n");
-  const prefix = `${header}${scoreBlock(ratings)}`;
+  // Ratings are rendered on the generated poster; keep the caption focused on metadata.
+  const prefix = header;
   let overview = summaryText(details.overview, overviewLimit);
   while (overview.length > 0 && prefix.length + overviewBlock(overview).length > maxLength) {
     overview = overview.slice(0, -1);
@@ -94,33 +115,27 @@ export function formatDetailCaption(
 
 export function formatSearchCaption(
   result: TmdbSearchResult,
-  ratings: Rating[],
+  _ratings: Rating[],
   details?: TmdbDetails,
 ): string {
-  if (details) return formatDetailCaption(details, result.kind, ratings);
+  if (details) return formatDetailCaption(details, result.kind, _ratings);
   const year = getYear(result.item);
   const title = `${getTitle(result.item)}${year ? ` (${year})` : ""}`;
   const type = result.kind === "movie" ? "Movie" : "Series";
-  const rows = formatRatingLines(ratings);
-  const block = rows.length ? `\n\n\`\`\`\n${rows.join("\n")}\n\`\`\`` : "";
   const overview = summaryText(result.item.overview, 170);
-  return `*${escapeMarkdownV2(title)}*\nType: ${escapeMarkdownV2(type)}${block}\n\n${escapeMarkdownV2(overview)}`.slice(0, 1_020);
+  return `*${escapeMarkdownV2(title)}*\nType: ${escapeMarkdownV2(type)}\n\n${escapeMarkdownV2(overview)}`.slice(0, 1_020);
 }
 
 export function formatMoreDetails(details: TmdbDetails, kind: MediaKind, maxLength = 360): string {
   const crew = details.credits?.crew ?? [];
   const writers = crew.filter((entry) => ["Writer", "Screenplay", "Story"].includes(entry.job ?? "")).slice(0, 4).map((entry) => entry.name).join(", ") || "Not listed";
   const studio = (kind === "tv" ? details.networks : details.production_companies)?.slice(0, 4).map((entry) => entry.name).join(", ") || "Not listed";
-  const runtime = kind === "movie"
-    ? formatMovieRuntime(details.runtime)
-    : (details.number_of_seasons ?? "?") + " seasons · " + (details.number_of_episodes ?? "?") + " episodes";
   const release = kind === "movie" ? details.release_date : details.first_air_date;
   const lines = [
     "*More Details*",
-    `Release: ${escapeMarkdownV2(release || "Not listed")} · Status: ${escapeMarkdownV2(details.status || "Not listed")}`,
-    `Runtime: ${escapeMarkdownV2(runtime)}`,
-    `${kind === "tv" ? "Network" : "Studio"}: ${escapeMarkdownV2(studio)}`,
-    `Writers: ${escapeMarkdownV2(writers)}`,
+    `*Release:* ${escapeMarkdownV2(release || "Not listed")}`,
+    `*${kind === "tv" ? "Network" : "Studio"}:* ${escapeMarkdownV2(studio)}`,
+    `*Writers:* ${escapeMarkdownV2(writers)}`,
   ];
   let output = lines[0]!;
   for (const line of lines.slice(1)) {
@@ -166,7 +181,7 @@ export function detailsHtml(details: TmdbDetails, kind: MediaKind, ratings: Rati
   const studios = (kind === "tv" ? details.networks : details.production_companies)
     ?.slice(0, 4).map((entry) => entry.name).join(", ") || "Not listed";
   const crew = details.credits?.crew ?? [];
-  const directors = crew.filter((credit) => credit.job === "Director").slice(0, 3).map((credit) => credit.name);
+  const lead = leadCredits(details, kind);
   const writers = crew.filter((credit) => ["Writer", "Screenplay", "Story"].includes(credit.job ?? "")).slice(0, 4).map((credit) => credit.name);
   const cast = details.credits?.cast?.slice(0, 10) ?? [];
   const ratingLines = formatRatingLines(ratings);
@@ -190,7 +205,7 @@ export function detailsHtml(details: TmdbDetails, kind: MediaKind, ratings: Rati
     ratingMarkup,
     "<h3>Overview</h3>",
     `<blockquote>${escapeHtml(details.overview || "No overview is available.")}</blockquote>`,
-    `<details><summary>Cast &amp; Crew</summary><p><b>Director:</b> ${escapeHtml(directors.join(", ") || "Not listed")}</p><p><b>Writers:</b> ${escapeHtml(writers.join(", ") || "Not listed")}</p>${castMarkup}</details>`,
+    `<details><summary>Cast &amp; Crew</summary><p><b>${escapeHtml(lead.label)}:</b> ${escapeHtml(lead.names)}</p><p><b>Writers:</b> ${escapeHtml(writers.join(", ") || "Not listed")}</p>${castMarkup}</details>`,
     trailerMarkup,
     `<p><a href="https://www.themoviedb.org/${kind === "movie" ? "movie" : "tv"}/${details.id}">View on TMDB</a>${details.external_ids?.imdb_id ? ` · <a href="https://www.imdb.com/title/${encodeURIComponent(details.external_ids.imdb_id)}/">IMDb</a>` : ""}</p>`,
   ].join("\n");

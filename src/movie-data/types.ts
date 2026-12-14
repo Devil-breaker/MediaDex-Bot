@@ -54,6 +54,7 @@ export interface TmdbDetails {
   episode_run_time?: number[];
   number_of_seasons?: number;
   number_of_episodes?: number;
+  created_by?: Array<{ id: number; name: string }>;
   genres?: Array<{ id: number; name: string }>;
   production_countries?: Array<{ iso_3166_1: string; name: string }>;
   spoken_languages?: Array<{ english_name?: string; iso_639_1: string; name: string }>;

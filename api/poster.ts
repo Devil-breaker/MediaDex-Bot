@@ -25,7 +25,7 @@ const FONT: Record<string, string[]> = {
   "%": ["11001", "11010", "00100", "01000", "10110", "00110", "00000"],
 };
 
-function vectorText(value: string, left: number, centerY: number, color: string, scale = 2.5): string {
+function vectorText(value: string, left: number, centerY: number, color: string, scale = 3): string {
   const cell = scale;
   const top = centerY - (7 * cell) / 2;
   let markup = "";
@@ -52,24 +52,28 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   ];
   if (badges.length === 0) return undefined;
 
-  const glyphAdvance = 6 * 2.5;
-  const widths = badges.map((badge) => Math.min(width - 40, Math.round(48 + (badge.label.length + 1 + badge.score.length) * glyphAdvance)));
-  const gap = 12;
-  const total = widths.reduce((sum, item) => sum + item, 0) + gap * (badges.length - 1);
-  let left = Math.max(20, Math.round((width - total) / 2));
-  const markup = badges.map((badge, index) => {
+  const scale = 3;
+  const glyphAdvance = 6 * scale;
+  const widths = badges.map((badge) => Math.round(62 + (badge.label.length + 1 + badge.score.length) * glyphAdvance));
+  const total = widths.reduce((sum, item) => sum + item, 0);
+  const left = Math.max(16, Math.round((width - total) / 2));
+  const centerY = height - 52;
+  let segmentLeft = left;
+  const contents = badges.map((badge, index) => {
     const badgeWidth = widths[index]!;
-    const textLeft = left + 34;
-    const centerY = height - 46;
-    const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F4F7FB");
+    const textLeft = segmentLeft + 35;
+    const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F4F7FB", scale);
     const scoreLeft = textLeft + (badge.label.length + 1) * glyphAdvance;
-    const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent);
-    const item = `<rect x="${left}" y="${height - 72}" width="${badgeWidth}" height="52" rx="16" fill="#101722" fill-opacity="0.96" stroke="#FFFFFF" stroke-opacity="0.24"/><circle cx="${left + 20}" cy="${centerY}" r="5.5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
-    left += badgeWidth + gap;
+    const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent, scale);
+    const item = `<circle cx="${segmentLeft + 19}" cy="${centerY}" r="5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
+    segmentLeft += badgeWidth;
     return item;
   }).join("");
-  const gradientHeight = Math.min(height, 190);
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07101D" stop-opacity="0"/><stop offset="0.45" stop-color="#07101D" stop-opacity="0.38"/><stop offset="1" stop-color="#07101D" stop-opacity="0.96"/></linearGradient></defs><rect x="0" y="${height - gradientHeight}" width="${width}" height="${gradientHeight}" fill="url(#shade)"/>${markup}</svg>`);
+  const divider = badges.length > 1
+    ? `<path d="M ${left + widths[0]!} ${height - 70} V ${height - 34}" stroke="#FFFFFF" stroke-opacity="0.2"/>`
+    : "";
+  const gradientHeight = Math.min(height, 200);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07101D" stop-opacity="0"/><stop offset="0.45" stop-color="#07101D" stop-opacity="0.4"/><stop offset="1" stop-color="#07101D" stop-opacity="0.98"/></linearGradient></defs><rect x="0" y="${height - gradientHeight}" width="${width}" height="${gradientHeight}" fill="url(#shade)"/><rect x="${left}" y="${height - 84}" width="${total}" height="64" rx="20" fill="#0B1420" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.3"/>${divider}${contents}</svg>`);
 }
 
 export default async function handler(request: IncomingMessage, response: ServerResponse): Promise<void> {
