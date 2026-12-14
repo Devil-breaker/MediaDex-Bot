@@ -108,16 +108,31 @@ export default async function handler(request: IncomingMessage, response: Server
       return;
     }
 
-    const width = Math.min(metadata.width, 500);
-    const height = Math.round((metadata.height / metadata.width) * width);
-    const resized = await sharp(original).resize(width, height, { fit: "fill" }).toBuffer();
-    const overlay = makeOverlay(width, 84, imdb, rt);
-    const jpeg = overlay
-      ? await sharp({ create: { width, height: height + 84, channels: 3, background: { r: 11, g: 20, b: 32 } } })
-        .composite([{ input: resized, top: 0, left: 0 }, { input: overlay, top: height, left: 0 }])
-        .jpeg({ quality: 86 })
-        .toBuffer()
-      : await sharp(resized).jpeg({ quality: 86 }).toBuffer();
+    // Telegram Android may crop tall photos to a square preview in chat. Put the complete
+    // poster and rating strip inside a square canvas so neither is lost before opening it.
+    const size = 500;
+    const overlay = makeOverlay(size, 84, imdb, rt);
+    const footerHeight = overlay ? 84 : 0;
+    const artworkHeight = size - footerHeight;
+    const backdrop = await sharp(original)
+      .resize(size, size, { fit: "cover" })
+      .blur(24)
+      .modulate({ brightness: 0.48 })
+      .toBuffer();
+    const artwork = await sharp(original)
+      .resize(size, artworkHeight, {
+        fit: "contain",
+        background: { r: 11, g: 20, b: 32, alpha: 0 },
+      })
+      .png()
+      .toBuffer();
+    const jpeg = await sharp(backdrop)
+      .composite([
+        { input: artwork, top: 0, left: 0 },
+        ...(overlay ? [{ input: overlay, top: artworkHeight, left: 0 }] : []),
+      ])
+      .jpeg({ quality: 86 })
+      .toBuffer();
     response.statusCode = 200;
     response.setHeader("Content-Type", "image/jpeg");
     response.setHeader("Cache-Control", CACHE_CONTROL);

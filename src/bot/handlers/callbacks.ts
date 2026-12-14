@@ -17,9 +17,12 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
     const kind = match[2] as MediaKind;
     const id = Number(match[3]);
     try {
+      // Existing photo captions already contain the generated rating badge. Only fetch ratings
+      // when opening a fresh result or when building a link preview for a text message.
+      const needsRatings = action === "open" || !ctx.callbackQuery.message?.photo;
       const [details, ratings] = await Promise.all([
         getDetails(id, kind, config.tmdbApiKey),
-        getRatings(id, kind, config.mdblistApiKey),
+        needsRatings ? getRatings(id, kind, config.mdblistApiKey) : Promise.resolve([]),
       ]);
       const poster = getPoster(details, kind, ratings);
       const linkPreviewOptions = poster
@@ -28,7 +31,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
 
       if (action === "open") {
         await ctx.answerCallbackQuery();
-        const caption = formatDetailCaption(details, kind, ratings);
+        const caption = formatDetailCaption(details, kind);
         if (poster) {
           await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind) });
         } else {
@@ -38,7 +41,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
       }
 
       if (action === "cast") {
-        const main = formatDetailCaption(details, kind, ratings, 100, 700);
+        const main = formatDetailCaption(details, kind, 100, 700);
         const cast = castCaption(details, Math.max(20, 1_020 - main.length - 2));
         const caption = `${main}\n\n${cast}`;
         const keyboard = detailsKeyboard(details, kind, "cast");
@@ -54,7 +57,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
       }
 
       if (action === "back") {
-        const caption = formatDetailCaption(details, kind, ratings);
+        const caption = formatDetailCaption(details, kind);
         const keyboard = detailsKeyboard(details, kind);
         await ctx.answerCallbackQuery();
         if (ctx.callbackQuery.message?.photo) {
@@ -67,7 +70,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         return;
       }
 
-      const main = formatDetailCaption(details, kind, ratings, 100, 700);
+      const main = formatDetailCaption(details, kind, 100, 700);
       const aggregateCredits = kind === "tv"
         ? await getAggregateCredits(id, config.tmdbApiKey).catch((error: unknown) => {
           logSafeFailure("callback.aggregate_credits", error);

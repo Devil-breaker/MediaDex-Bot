@@ -81,7 +81,6 @@ export function resultLabel(result: TmdbSearchResult): string {
 export function formatDetailCaption(
   details: TmdbDetails,
   kind: MediaKind,
-  _ratings: Rating[],
   overviewLimit = 600,
   maxLength = 1_020,
 ): string {
@@ -121,10 +120,9 @@ export function formatDetailCaption(
 
 export function formatSearchCaption(
   result: TmdbSearchResult,
-  _ratings: Rating[],
   details?: TmdbDetails,
 ): string {
-  if (details) return formatDetailCaption(details, result.kind, _ratings);
+  if (details) return formatDetailCaption(details, result.kind);
   const year = getYear(result.item);
   const title = `${getTitle(result.item)}${year ? ` (${year})` : ""}`;
   const type = result.kind === "movie" ? "Movie" : "Series";
@@ -165,7 +163,7 @@ export function getPoster(item: TmdbSearchItem | TmdbDetails, kind: MediaKind, r
     if (base.protocol !== "https:" && base.protocol !== "http:") return getPosterUrl(item.poster_path);
     const { imdb, rt } = getPosterRatingScores(ratings);
     const params = new URLSearchParams({ kind, id: String(item.id), path: item.poster_path });
-    params.set("v", "6");
+    params.set("v", "7");
     if (imdb) params.set("imdb", imdb);
     if (rt) params.set("rt", rt);
     return `${base.origin}/api/poster?${params.toString()}`;

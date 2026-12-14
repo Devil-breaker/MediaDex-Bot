@@ -1,6 +1,6 @@
 import type { Bot } from "grammy";
 import type { AppConfig } from "../../config/env.js";
-import { formatRatingLines, getRatings } from "../../movie-data/mdblist-client.js";
+import { getPosterRatingScores, getRatings } from "../../movie-data/mdblist-client.js";
 import { getDetails, searchTitles } from "../../movie-data/tmdb-client.js";
 import { formatSearchCaption, getPoster, resultLabel } from "../../presentation/format.js";
 import { inlineResultKeyboard } from "../../presentation/keyboards.js";
@@ -26,25 +26,37 @@ export function registerInlineSearchHandler(bot: Bot, config: AppConfig): void {
             return undefined;
           }),
         ]);
-        const caption = formatSearchCaption(result, ratings, details);
+        const caption = formatSearchCaption(result, details);
         const keyboard = inlineResultKeyboard(result);
         const poster = getPoster(result.item, result.kind, ratings);
         const title = resultLabel(result);
-        const imdbRating = formatRatingLines(ratings).find((line) => line.startsWith("IMDb:"));
-        const description = `Type: ${result.kind === "movie" ? "Movie" : "Series"}${imdbRating ? ` · ${imdbRating}` : ""}`;
+        const imdb = getPosterRatingScores(ratings).imdb;
+        const description = `Type: ${result.kind === "movie" ? "Movie" : "Series"}${imdb ? ` · IMDb ${imdb}/10` : ""}`;
+        if (poster) {
+          // Use a photo result so Telegram sends the poster as media instead of rendering
+          // it as a tappable link preview. Clients then display the portrait image uncropped.
+          return {
+            type: "photo" as const,
+            id: `${result.kind}-${result.item.id}`,
+            photo_url: poster,
+            thumbnail_url: poster,
+            title,
+            description,
+            caption,
+            parse_mode: "MarkdownV2" as const,
+            reply_markup: keyboard,
+          };
+        }
         return {
           type: "article" as const,
           id: `${result.kind}-${result.item.id}`,
           title,
           description,
-          ...(poster ? { thumbnail_url: poster } : {}),
           reply_markup: keyboard,
           input_message_content: {
             message_text: caption,
             parse_mode: "MarkdownV2" as const,
-            link_preview_options: poster
-              ? { url: poster, prefer_large_media: true, show_above_text: true }
-              : { is_disabled: true },
+            link_preview_options: { is_disabled: true },
           },
         };
       }));

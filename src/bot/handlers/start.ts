@@ -19,7 +19,7 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
           getDetails(id, kind, config.tmdbApiKey),
           getRatings(id, kind, config.mdblistApiKey),
         ]);
-        const caption = formatDetailCaption(details, kind, ratings);
+        const caption = formatDetailCaption(details, kind);
         const poster = getPoster(details, kind, ratings);
         if (poster) {
           await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind) });

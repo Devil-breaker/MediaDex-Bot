@@ -11,23 +11,21 @@ export async function getRatings(
   apiKey: string | undefined,
 ): Promise<Rating[]> {
   if (!apiKey) return [];
-  return cache.remember(`mdblist:${kind}:${tmdbId}`, TTL_SECONDS, async () => {
-    const url = new URL(`${BASE_URL}/tmdb/${kind === "movie" ? "movie" : "show"}/${tmdbId}`);
-    url.searchParams.set("apikey", apiKey);
-    try {
+  try {
+    return await cache.remember(`mdblist:${kind}:${tmdbId}`, TTL_SECONDS, async () => {
+      const url = new URL(`${BASE_URL}/tmdb/${kind === "movie" ? "movie" : "show"}/${tmdbId}`);
+      url.searchParams.set("apikey", apiKey);
       const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
       if (response.status === 404) return [];
-      if (!response.ok) {
-        logSafeFailure("mdblist.fetch", new Error(`MDBList request failed (${response.status})`));
-        return [];
-      }
+      if (!response.ok) throw new Error(`MDBList request failed (${response.status})`);
       const data = (await response.json()) as MdbListResponse;
       return Array.isArray(data.ratings) ? data.ratings : [];
-    } catch (error) {
-      logSafeFailure("mdblist.fetch", error);
-      return [];
-    }
-  });
+    });
+  } catch (error) {
+    // Let failed loads escape remember() so transient provider errors aren't cached as missing ratings.
+    logSafeFailure("mdblist.fetch", error);
+    return [];
+  }
 }
 
 function scoreText(value: string | number | null, score: number | null): string | undefined {
