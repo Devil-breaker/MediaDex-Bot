@@ -73,7 +73,6 @@ export function formatMangaCaption(series: MangaSeries, maxOverview = 600, maxLe
     `*Status:* ${escapeMarkdownV2(status.status)}`,
     ...(year ? [`*Year:* ${year}`] : []),
     ...(status.volumes ? [`*Volumes:* ${status.volumes}`] : []),
-    ...(typeof series.latest_chapter === "number" && series.latest_chapter > 0 ? [`*Latest Chapter:* ${series.latest_chapter}`] : []),
     `*Genres:* ${escapeMarkdownV2(genres.join(", ") || "Not listed")}`,
     ...authorLines(series),
   ].join("\n");
