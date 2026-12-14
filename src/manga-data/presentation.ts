@@ -22,10 +22,24 @@ export function mangaTypeLabel(series: MangaSeries): string {
 
 function statusParts(series: MangaSeries): { status: string; volumes?: number } {
   const raw = clean(series.status);
-  const volumeStatus = /^(\d+)\s+volumes?\s*\(([^)]+)\)/i.exec(raw);
-  if (volumeStatus) return { status: volumeStatus[2]!, volumes: Number(volumeStatus[1]) };
-  if (raw) return { status: raw };
-  if (series.completed === true) return { status: "Completed" };
+  const volumes = /\b(\d+)\s+volumes?\b/i.exec(raw)?.[1];
+  if (series.completed === true || /\bcomplete(?:d)?\b/i.test(raw)) {
+    return { status: "Completed", ...(volumes ? { volumes: Number(volumes) } : {}) };
+  }
+  if (/\bongoing|publishing\b/i.test(raw)) {
+    return { status: "Ongoing", ...(volumes ? { volumes: Number(volumes) } : {}) };
+  }
+  if (/\bhiatus|suspended\b/i.test(raw)) {
+    return { status: "Hiatus", ...(volumes ? { volumes: Number(volumes) } : {}) };
+  }
+  if (/\bcancelled|canceled|discontinued\b/i.test(raw)) {
+    return { status: "Cancelled", ...(volumes ? { volumes: Number(volumes) } : {}) };
+  }
+  const conciseStatus = /\(([^)]+)\)/.exec(raw)?.[1]?.trim();
+  if (conciseStatus) return { status: conciseStatus, ...(volumes ? { volumes: Number(volumes) } : {}) };
+  if (volumes) return { status: "Not listed", volumes: Number(volumes) };
+  if (raw) return { status: raw.slice(0, 40) };
+  if (series.completed === false) return { status: "Ongoing" };
   return { status: "Not listed" };
 }
 

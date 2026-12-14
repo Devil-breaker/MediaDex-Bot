@@ -1,4 +1,4 @@
-import type { Bot, Context } from "grammy";
+import { GrammyError, type Bot, type Context } from "grammy";
 import { getMangaDetails } from "../../manga-data/mangaupdates-client.js";
 import { mangaDetailsKeyboard } from "../../manga-data/keyboards.js";
 import {
@@ -15,12 +15,33 @@ async function editMangaMessage(ctx: Context, text: string, keyboard: ReturnType
   const linkPreviewOptions = poster
     ? { url: poster, prefer_large_media: true, show_above_text: true }
     : { is_disabled: true };
-  if (ctx.callbackQuery?.message?.photo) {
-    await ctx.editMessageCaption({ caption: text, parse_mode: "MarkdownV2", reply_markup: keyboard });
-  } else if (ctx.callbackQuery?.message || ctx.callbackQuery?.inline_message_id) {
-    await ctx.editMessageText(text, { parse_mode: "MarkdownV2", reply_markup: keyboard, link_preview_options: linkPreviewOptions });
-  } else {
+  const isPhoto = Boolean(ctx.callbackQuery?.message?.photo);
+  if (!ctx.callbackQuery?.message && !ctx.callbackQuery?.inline_message_id) {
     await ctx.answerCallbackQuery({ text: "Could not update this result.", show_alert: true });
+    return;
+  }
+
+  try {
+    if (isPhoto) {
+      await ctx.editMessageCaption({ caption: text, parse_mode: "MarkdownV2", reply_markup: keyboard });
+    } else {
+      await ctx.editMessageText(text, { parse_mode: "MarkdownV2", reply_markup: keyboard, link_preview_options: linkPreviewOptions });
+    }
+  } catch (error) {
+    if (!(error instanceof GrammyError) || error.error_code !== 400) throw error;
+
+    // Keep the navigation usable if a provider title trips Telegram's Markdown
+    // entity parser or its caption limit. This fallback intentionally uses plain text.
+    const plainText = text
+      .replace(/\\([_*\[\]()~`>#+\-=|{}.!\\])/g, "$1")
+      .replace(/\*+/g, "")
+      .replace(/\|\|/g, "")
+      .replace(/^>+/gm, "");
+    if (isPhoto) {
+      await ctx.editMessageCaption({ caption: plainText.slice(0, 1_024), reply_markup: keyboard });
+    } else {
+      await ctx.editMessageText(plainText.slice(0, 4_096), { reply_markup: keyboard, link_preview_options: { is_disabled: true } });
+    }
   }
 }
 
@@ -50,8 +71,8 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
         caption = formatMangaCaption(series);
         view = "main";
       } else if (action === "related") {
-        const main = formatMangaCaption(series, 140, 700);
-        caption = `${main}\n\n${formatMangaRelated(series, Math.max(40, 1_020 - main.length - 2))}`;
+        const main = formatMangaCaption(series, 90, 520);
+        caption = `${main}\n\n${formatMangaRelated(series, Math.max(40, 900 - main.length - 2))}`;
         view = "related";
       } else {
         caption = `${formatMangaCaption(series, 140, 700)}\n\n${formatMangaMoreDetails(series, Math.max(40, 1_020 - 700))}`;
