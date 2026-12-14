@@ -5,5 +5,5 @@ const config = getConfig();
 const bot = createBot(config);
 
 await bot.start({
-  allowed_updates: ["message", "inline_query", "callback_query"],
+  allowed_updates: ["message", "channel_post", "inline_query", "callback_query"],
 });

@@ -1,6 +1,6 @@
 # Telegram Movie Info Bot
 
-Personal Telegram bot for movie and series search in private chat and inline mode.
+Telegram bot for movie and series search in private chats, groups, channels, and inline mode.
 
 ## Stack
 
@@ -12,14 +12,12 @@ Personal Telegram bot for movie and series search in private chat and inline mod
 
 ## Current behavior
 
-- Private chat: send a title, choose a matching result, then view its poster, year, type, runtime or seasons, overview, and available scores.
+- Private chat or group: send a title, choose a matching result, then view its poster, year, type, runtime or seasons, overview, and available scores.
+- Channel: publish a title as a channel post to search; the bot must be an administrator with permission to post messages.
 - Inline: type `@BOT_USERNAME title` in a private chat, group, or channel; results show the title with release year, a poster with IMDb/RT badges, and buttons for Cast & Crew, More Details, and Trailer.
 - Private result posters use a generated JPEG with a small IMDb/RT badge when a public Vercel image endpoint is configured. Inline thumbnails keep the source poster.
 - Cast & Crew and More Details expand the existing result message; Back returns to the main result.
-- Private messages and inline queries are handled; regular group messages are ignored.
-- `OWNER_TELEGRAM_ID` is required; bot queries and buttons are restricted to that Telegram account.
-
-The owner-only check restricts who can query the bot. Inline results can be inserted into any chat where the owner invokes inline mode; the bot itself ignores regular group messages.
+- Any Telegram account can use the bot. Text searches work in private chats, groups, and channel posts; inline search works wherever Telegram supports inline mode.
 
 ## Environment variables
 
@@ -30,7 +28,6 @@ Copy `.env.example` to `.env` for local development and fill in the values. Neve
 - `TMDB_API_KEY`: TMDB API key
 - `MDBLIST_API_KEY`: optional for development; enables IMDb and RT scores
 - `TELEGRAM_WEBHOOK_SECRET`: optional secret checked on Vercel webhook requests
-- `OWNER_TELEGRAM_ID`: your Telegram numeric user ID; required for owner-only access
 - `POSTER_BASE_URL`: optional public Vercel project URL for local polling; deployed Vercel functions detect their own public URL automatically
 
 ## Local development
@@ -51,7 +48,7 @@ Deploy the project, set the environment variables in Vercel, then configure Tele
 https://YOUR_PROJECT.vercel.app/api/bot
 ```
 
-If `TELEGRAM_WEBHOOK_SECRET` is set, pass the same value as `secret_token` when calling Telegram's `setWebhook` method. Set allowed updates to `message`, `inline_query`, and `callback_query`.
+If `TELEGRAM_WEBHOOK_SECRET` is set, pass the same value as `secret_token` when calling Telegram's `setWebhook` method. Set allowed updates to `message`, `channel_post`, `inline_query`, and `callback_query`.
 
 ## Caching note
 

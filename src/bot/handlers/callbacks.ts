@@ -11,11 +11,6 @@ const callbackPattern = /^(open|cast|more|back):(movie|tv):(\d+)$/;
 
 export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
   bot.callbackQuery(callbackPattern, async (ctx) => {
-    if (ctx.from.id !== config.ownerTelegramId) {
-      await ctx.answerCallbackQuery({ text: "This bot is configured for its owner only.", show_alert: true });
-      return;
-    }
-
     const match = callbackPattern.exec(ctx.callbackQuery.data);
     if (!match) return;
     const action = match[1]!;

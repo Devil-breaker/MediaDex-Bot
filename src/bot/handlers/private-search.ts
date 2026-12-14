@@ -1,14 +1,12 @@
-import type { Bot } from "grammy";
+import type { Bot, Context } from "grammy";
 import type { AppConfig } from "../../config/env.js";
 import { searchTitles } from "../../movie-data/tmdb-client.js";
 import { searchKeyboard } from "../../presentation/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 
 export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void {
-  bot.on("message:text", async (ctx) => {
-    if (ctx.chat.type !== "private") return;
-    if (ctx.from.id !== config.ownerTelegramId) return;
-    const query = ctx.message.text.trim();
+  const handleSearch = async (ctx: Context, text: string): Promise<void> => {
+    const query = text.trim();
     if (query.startsWith("/")) return;
     if (query.length < 2) {
       await ctx.reply("Send at least two characters to search for a movie or series.");
@@ -28,5 +26,8 @@ export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void 
       logSafeFailure(`private_search.${stage}`, error);
       await ctx.reply("Search is temporarily unavailable. Please try again shortly.");
     }
-  });
+  };
+
+  bot.on("message:text", (ctx) => handleSearch(ctx, ctx.message.text));
+  bot.on("channel_post:text", (ctx) => handleSearch(ctx, ctx.channelPost.text));
 }

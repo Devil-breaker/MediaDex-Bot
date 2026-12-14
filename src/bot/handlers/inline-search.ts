@@ -8,10 +8,6 @@ import { logSafeFailure } from "../../utils/safe-log.js";
 
 export function registerInlineSearchHandler(bot: Bot, config: AppConfig): void {
   bot.on("inline_query", async (ctx) => {
-    if (ctx.from.id !== config.ownerTelegramId) {
-      await ctx.answerInlineQuery([], { cache_time: 0, is_personal: true });
-      return;
-    }
     const query = ctx.inlineQuery.query.trim();
     if (query.length < 2) {
       await ctx.answerInlineQuery([], { cache_time: 0, is_personal: true });

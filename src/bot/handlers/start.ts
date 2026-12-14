@@ -9,7 +9,6 @@ import { logSafeFailure } from "../../utils/safe-log.js";
 
 export function registerStartHandler(bot: Bot, config: AppConfig): void {
   bot.command("start", async (ctx) => {
-    if (ctx.chat.type !== "private" || ctx.from?.id !== config.ownerTelegramId) return;
     const payload = ctx.match.trim();
     const parsed = /^details_(movie|tv)_(\d+)$/.exec(payload);
     if (parsed) {
@@ -42,7 +41,6 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
   });
 
   bot.command("help", async (ctx) => {
-    if (ctx.chat.type !== "private" || ctx.from?.id !== config.ownerTelegramId) return;
     await ctx.reply(
       "Search in private chat by sending a title, or search inline with @" +
       (config.botUsername ?? "your_bot") +
@@ -51,7 +49,6 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
   });
 
   bot.command("credits", async (ctx) => {
-    if (ctx.chat.type !== "private" || ctx.from?.id !== config.ownerTelegramId) return;
     await ctx.reply(
       'Movie and TV metadata and images provided by <a href="https://www.themoviedb.org/">TMDB</a>. ' +
       'This product uses the TMDB API but is not endorsed or certified by TMDB.',
