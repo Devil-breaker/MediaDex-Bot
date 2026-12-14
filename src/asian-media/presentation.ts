@@ -70,7 +70,7 @@ function inferLanguage(country: string | null | undefined): string {
   const countries = clean(country).split(/\s*[,;]\s*/).filter(Boolean);
   const languages = countries.map((entry) => COUNTRY_LANGUAGES.find(([pattern]) => pattern.test(entry))?.[1]);
   const inferred = [...new Set(languages.filter((language): language is string => Boolean(language)))];
-  return inferred.length ? `${inferred.join(", ")} (inferred)` : "Not listed";
+  return inferred.length ? inferred.join(", ") : "Not listed";
 }
 
 function statusFromDates(value: string | null | undefined): string | undefined {
