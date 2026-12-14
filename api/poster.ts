@@ -3,78 +3,71 @@ import sharp from "sharp";
 
 const CACHE_CONTROL = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
-const FONT: Record<string, string[]> = {
-  I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-  b: ["10000", "10000", "10110", "11001", "10001", "10001", "11110"],
-  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
-  "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-  "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
-  ".": ["00000", "00000", "00000", "00000", "00000", "00110", "00110"],
-  "/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
-  "%": ["11001", "11010", "00100", "01000", "10110", "00110", "00000"],
+const GLYPHS: Record<string, string> = {
+  I: "M0.5 0.7H4.5M2.5 0.7V6.3M0.5 6.3H4.5",
+  M: "M0.5 6.3V0.7L2.5 3.2L4.5 0.7V6.3",
+  D: "M0.8 0.7V6.3H2.3C5.1 6.3 5.1 0.7 2.3 0.7Z",
+  b: "M0.8 0.7V6.3M0.8 3.6C1.3 2.7 2 2.4 2.9 2.4C4.2 2.4 4.6 3.3 4.6 4.4C4.6 5.6 4 6.4 2.8 6.4C1.9 6.4 1.2 6 0.8 5.4",
+  R: "M0.8 6.3V0.7H2.5C4.8 0.7 4.8 3.5 2.5 3.5H0.8M2.7 3.5L4.7 6.3",
+  T: "M0.4 0.7H4.6M2.5 0.7V6.3",
+  "0": "M2.5 0.6C0.9 0.6 0.7 1.5 0.7 3.5S0.9 6.4 2.5 6.4S4.3 5.5 4.3 3.5S4.1 0.6 2.5 0.6Z",
+  "1": "M1.1 1.8L2.5 0.7V6.3M1.1 6.3H4",
+  "2": "M0.7 1.8C1.1 0.9 1.8 0.6 2.7 0.6C4.2 0.6 4.5 1.8 3.6 2.9L0.8 6.3H4.5",
+  "3": "M0.8 1.4C1.3 0.8 1.9 0.6 2.8 0.6C4.4 0.6 4.4 2.8 2.5 3.3C4.5 3.4 4.7 6.4 2.6 6.4C1.7 6.4 1 6.1 0.6 5.4",
+  "4": "M3.7 6.3V0.7L0.6 4.4H4.6",
+  "5": "M4.4 0.7H1.1L0.9 3.1C1.4 2.7 2 2.5 2.8 2.5C4.1 2.5 4.5 3.3 4.5 4.4C4.5 5.7 3.8 6.4 2.5 6.4C1.6 6.4 0.9 6.1 0.5 5.5",
+  "6": "M4.1 0.9C2.1 0.4 0.7 1.7 0.7 4.1C0.7 5.7 1.4 6.4 2.7 6.4C4.1 6.4 4.5 5.5 4.5 4.5C4.5 3.3 3.8 2.8 2.7 2.8C1.8 2.8 1.1 3.2 0.8 4",
+  "7": "M0.6 0.7H4.5L1.7 6.3",
+  "8": "M2.5 0.6C1.2 0.6 0.8 1.2 0.8 2C0.8 2.8 1.4 3.3 2.5 3.4C3.7 3.3 4.3 2.8 4.3 2C4.3 1.2 3.9 0.6 2.5 0.6ZM2.5 3.4C1.2 3.4 0.6 4 0.6 4.9C0.6 5.8 1.2 6.4 2.5 6.4C3.8 6.4 4.4 5.8 4.4 4.9C4.4 4 3.8 3.4 2.5 3.4Z",
+  "9": "M4.2 3C3.8 3.7 3.1 4 2.2 4C1 4 0.6 3.3 0.6 2.2C0.6 1.1 1.3 0.6 2.5 0.6C3.8 0.6 4.5 1.3 4.5 2.9C4.5 5.1 3.4 6.4 1 6.1",
+  ".": "M2.3 5.8V6.2",
+  "/": "M4.3 0.6L0.7 6.4",
+  "%": "M1.2 0.9C0.5 0.9 0.5 2.6 1.2 2.6S1.9 0.9 1.2 0.9ZM4 4.4C3.3 4.4 3.3 6.1 4 6.1S4.7 4.4 4 4.4ZM4.4 0.6L0.7 6.4",
 };
 
-function vectorText(value: string, left: number, centerY: number, color: string, scale = 3.2): string {
-  const cell = scale;
-  const top = centerY - (7 * cell) / 2;
-  const inset = cell * 0.07;
-  const markSize = cell - inset * 2;
-  let markup = "";
-  for (const [charIndex, character] of [...value].entries()) {
-    if (character === " ") continue;
-    const glyph = FONT[character];
-    if (!glyph) continue;
-    for (const [row, pattern] of glyph.entries()) {
-      for (let column = 0; column < pattern.length; column += 1) {
-        if (pattern[column] !== "1") continue;
-        const x = left + charIndex * 6 * cell + column * cell + inset;
-        const y = top + row * cell + inset;
-        markup += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${markSize.toFixed(1)}" height="${markSize.toFixed(1)}" rx="${(cell * 0.36).toFixed(1)}" fill="${color}"/>`;
-      }
-    }
-  }
-  return markup;
+function vectorText(value: string, left: number, centerY: number, color: string, scale: number, bold = false): string {
+  const glyphHeight = 7 * scale;
+  const top = centerY - glyphHeight / 2;
+  const strokeWidth = bold ? 1.7 : 1.3;
+  return [...value].map((character, index) => {
+    const path = GLYPHS[character];
+    if (!path) return "";
+    const x = left + index * 6 * scale;
+    return `<path d="${path}" transform="translate(${x.toFixed(1)} ${top.toFixed(1)}) scale(${scale})" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
 }
 
 function makeOverlay(width: number, height: number, imdb?: string, rt?: string): Buffer | undefined {
   const badges = [
-    ...(imdb ? [{ label: "IMDb", score: `${imdb}/10`, accent: "#F5C451" }] : []),
-    ...(rt ? [{ label: "RT", score: `${rt}%`, accent: "#F46A75" }] : []),
+    ...(imdb ? [{ label: "IMDb", score: `${imdb}/10`, accent: "#FFD166" }] : []),
+    ...(rt ? [{ label: "RT", score: `${rt}%`, accent: "#FF8791" }] : []),
   ];
   if (badges.length === 0) return undefined;
 
-  const scale = 3.2;
-  const glyphAdvance = 6 * scale;
-  const widths = badges.map((badge) => Math.round(62 + (badge.label.length + 1 + badge.score.length) * glyphAdvance));
+  const labelScale = 3.2;
+  const scoreScale = 3.8;
+  const labelAdvance = 6 * labelScale;
+  const scoreAdvance = 6 * scoreScale;
+  const scoreGap = 12;
+  const widths = badges.map((badge) => Math.ceil(48 + badge.label.length * labelAdvance + scoreGap + badge.score.length * scoreAdvance));
   const total = widths.reduce((sum, item) => sum + item, 0);
-  const left = Math.max(16, Math.round((width - total) / 2));
+  const left = Math.max(12, Math.round((width - total) / 2));
   const centerY = Math.round(height / 2);
   let segmentLeft = left;
   const contents = badges.map((badge, index) => {
     const badgeWidth = widths[index]!;
-    const textLeft = segmentLeft + 35;
-    const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F4F7FB", scale);
-    const scoreLeft = textLeft + (badge.label.length + 1) * glyphAdvance;
-    const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent, scale);
-    const item = `<circle cx="${segmentLeft + 19}" cy="${centerY}" r="5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
+    const textLeft = segmentLeft + 28;
+    const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F1F5FA", labelScale);
+    const scoreLeft = textLeft + badge.label.length * labelAdvance + scoreGap;
+    const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent, scoreScale, true);
+    const item = `<circle cx="${segmentLeft + 13}" cy="${centerY}" r="4.5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
     segmentLeft += badgeWidth;
     return item;
   }).join("");
   const divider = badges.length > 1
-    ? `<path d="M ${left + widths[0]!} 22 V ${height - 22}" stroke="#FFFFFF" stroke-opacity="0.2"/>`
+    ? `<path d="M ${left + widths[0]! - 1} 19 V ${height - 19}" stroke="#FFFFFF" stroke-opacity="0.2"/>`
     : "";
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#0B1420"/><path d="M 0 0 H ${width}" stroke="#FFFFFF" stroke-opacity="0.12"/><rect x="${left}" y="10" width="${total}" height="68" rx="20" fill="#111D2B" stroke="#FFFFFF" stroke-opacity="0.22"/>${divider}${contents}</svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="footer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172A3C"/><stop offset="1" stop-color="#101B28"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#footer)"/><path d="M 0 0 H ${width}" stroke="#FFFFFF" stroke-opacity="0.14"/>${divider}${contents}</svg>`);
 }
 
 export default async function handler(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -118,9 +111,9 @@ export default async function handler(request: IncomingMessage, response: Server
     const width = Math.min(metadata.width, 500);
     const height = Math.round((metadata.height / metadata.width) * width);
     const resized = await sharp(original).resize(width, height, { fit: "fill" }).toBuffer();
-    const overlay = makeOverlay(width, 88, imdb, rt);
+    const overlay = makeOverlay(width, 84, imdb, rt);
     const jpeg = overlay
-      ? await sharp({ create: { width, height: height + 88, channels: 3, background: { r: 11, g: 20, b: 32 } } })
+      ? await sharp({ create: { width, height: height + 84, channels: 3, background: { r: 11, g: 20, b: 32 } } })
         .composite([{ input: resized, top: 0, left: 0 }, { input: overlay, top: height, left: 0 }])
         .jpeg({ quality: 86 })
         .toBuffer()
