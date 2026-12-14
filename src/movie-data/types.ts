@@ -28,6 +28,17 @@ export interface TmdbCredit {
   order?: number;
 }
 
+export interface TmdbAggregateCrewCredit {
+  id: number;
+  name: string;
+  department?: string;
+  jobs?: Array<{ job: string; episode_count?: number }>;
+}
+
+export interface TmdbAggregateCredits {
+  crew?: TmdbAggregateCrewCredit[];
+}
+
 export interface TmdbVideo {
   key: string;
   name: string;
@@ -54,6 +65,7 @@ export interface TmdbDetails {
   episode_run_time?: number[];
   number_of_seasons?: number;
   number_of_episodes?: number;
+  last_episode_to_air?: { runtime?: number | null };
   created_by?: Array<{ id: number; name: string }>;
   genres?: Array<{ id: number; name: string }>;
   production_countries?: Array<{ iso_3166_1: string; name: string }>;

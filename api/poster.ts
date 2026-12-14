@@ -57,7 +57,7 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   const widths = badges.map((badge) => Math.round(62 + (badge.label.length + 1 + badge.score.length) * glyphAdvance));
   const total = widths.reduce((sum, item) => sum + item, 0);
   const left = Math.max(16, Math.round((width - total) / 2));
-  const centerY = height - 52;
+  const centerY = Math.round(height / 2);
   let segmentLeft = left;
   const contents = badges.map((badge, index) => {
     const badgeWidth = widths[index]!;
@@ -70,10 +70,9 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
     return item;
   }).join("");
   const divider = badges.length > 1
-    ? `<path d="M ${left + widths[0]!} ${height - 70} V ${height - 34}" stroke="#FFFFFF" stroke-opacity="0.2"/>`
+    ? `<path d="M ${left + widths[0]!} 22 V ${height - 22}" stroke="#FFFFFF" stroke-opacity="0.2"/>`
     : "";
-  const gradientHeight = Math.min(height, 200);
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07101D" stop-opacity="0"/><stop offset="0.45" stop-color="#07101D" stop-opacity="0.4"/><stop offset="1" stop-color="#07101D" stop-opacity="0.98"/></linearGradient></defs><rect x="0" y="${height - gradientHeight}" width="${width}" height="${gradientHeight}" fill="url(#shade)"/><rect x="${left}" y="${height - 84}" width="${total}" height="64" rx="20" fill="#0B1420" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.3"/>${divider}${contents}</svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#0B1420"/><path d="M 0 0 H ${width}" stroke="#FFFFFF" stroke-opacity="0.12"/><rect x="${left}" y="10" width="${total}" height="68" rx="20" fill="#111D2B" stroke="#FFFFFF" stroke-opacity="0.22"/>${divider}${contents}</svg>`);
 }
 
 export default async function handler(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -116,10 +115,14 @@ export default async function handler(request: IncomingMessage, response: Server
 
     const width = Math.min(metadata.width, 500);
     const height = Math.round((metadata.height / metadata.width) * width);
-    const overlay = makeOverlay(width, height, imdb, rt);
-    let image = sharp(original).resize(width, height, { fit: "fill" });
-    if (overlay) image = image.composite([{ input: overlay, top: 0, left: 0 }]);
-    const jpeg = await image.jpeg({ quality: 86 }).toBuffer();
+    const resized = await sharp(original).resize(width, height, { fit: "fill" }).toBuffer();
+    const overlay = makeOverlay(width, 88, imdb, rt);
+    const jpeg = overlay
+      ? await sharp({ create: { width, height: height + 88, channels: 3, background: { r: 11, g: 20, b: 32 } } })
+        .composite([{ input: resized, top: 0, left: 0 }, { input: overlay, top: height, left: 0 }])
+        .jpeg({ quality: 86 })
+        .toBuffer()
+      : await sharp(resized).jpeg({ quality: 86 }).toBuffer();
     response.statusCode = 200;
     response.setHeader("Content-Type", "image/jpeg");
     response.setHeader("Cache-Control", CACHE_CONTROL);

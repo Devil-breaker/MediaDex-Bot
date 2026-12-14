@@ -1,5 +1,5 @@
 import { cache } from "../storage/cache.js";
-import type { MediaKind, TmdbDetails, TmdbSearchItem, TmdbSearchResult, TmdbSearchResponse } from "./types.js";
+import type { MediaKind, TmdbAggregateCredits, TmdbDetails, TmdbSearchItem, TmdbSearchResult, TmdbSearchResponse } from "./types.js";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 const TTL_SECONDS = 6 * 60 * 60;
@@ -83,9 +83,15 @@ export async function searchTitles(query: string, apiKey: string): Promise<TmdbS
 }
 
 export async function getDetails(id: number, kind: MediaKind, apiKey: string): Promise<TmdbDetails> {
-  return cache.remember(`tmdb:details:${kind}:${id}`, TTL_SECONDS, () =>
+  return cache.remember(`tmdb:details:v2:${kind}:${id}`, TTL_SECONDS, () =>
     request<TmdbDetails>(`/${kind === "movie" ? "movie" : "tv"}/${id}`, apiKey, {
       append_to_response: "credits,videos,external_ids",
     }),
+  );
+}
+
+export async function getAggregateCredits(id: number, apiKey: string): Promise<TmdbAggregateCredits> {
+  return cache.remember(`tmdb:aggregate-credits:v1:${id}`, TTL_SECONDS, () =>
+    request<TmdbAggregateCredits>(`/tv/${id}/aggregate_credits`, apiKey),
   );
 }

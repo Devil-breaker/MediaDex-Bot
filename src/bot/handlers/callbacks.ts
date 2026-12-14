@@ -1,6 +1,6 @@
 import type { Bot } from "grammy";
 import type { AppConfig } from "../../config/env.js";
-import { getDetails } from "../../movie-data/tmdb-client.js";
+import { getAggregateCredits, getDetails } from "../../movie-data/tmdb-client.js";
 import { getRatings } from "../../movie-data/mdblist-client.js";
 import { castCaption, formatDetailCaption, formatMoreDetails, getPoster } from "../../presentation/format.js";
 import { detailsKeyboard } from "../../presentation/keyboards.js";
@@ -73,7 +73,13 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
       }
 
       const main = formatDetailCaption(details, kind, ratings, 100, 700);
-      const moreDetails = formatMoreDetails(details, kind, Math.max(20, 1_020 - main.length - 2));
+      const aggregateCredits = kind === "tv"
+        ? await getAggregateCredits(id, config.tmdbApiKey).catch((error: unknown) => {
+          logSafeFailure("callback.aggregate_credits", error);
+          return undefined;
+        })
+        : undefined;
+      const moreDetails = formatMoreDetails(details, kind, Math.max(20, 1_020 - main.length - 2), aggregateCredits?.crew);
       const keyboard = detailsKeyboard(details, kind, "more");
       const content = `${main}\n\n${moreDetails}`;
       await ctx.answerCallbackQuery();

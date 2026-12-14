@@ -1,4 +1,4 @@
-import type { Rating, TmdbDetails, TmdbSearchItem, TmdbSearchResult, MediaKind } from "../movie-data/types.js";
+import type { Rating, TmdbAggregateCrewCredit, TmdbDetails, TmdbSearchItem, TmdbSearchResult, MediaKind } from "../movie-data/types.js";
 import { formatRatingLines, getPosterRatingScores } from "../movie-data/mdblist-client.js";
 import { getPosterUrl, getReleaseLabel, getTitle, getYear } from "../movie-data/tmdb-client.js";
 
@@ -44,9 +44,13 @@ export function formatMovieRuntime(minutes: number | null | undefined): string {
   return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
 }
 
-function formatEpisodeRuntime(values: number[] | undefined): string {
+function formatEpisodeRuntime(values: number[] | undefined, latestEpisodeMinutes?: number | null): string {
   const durations = (values ?? []).filter((minutes) => Number.isFinite(minutes) && minutes > 0);
-  if (durations.length === 0) return "Not listed";
+  if (durations.length === 0) {
+    return typeof latestEpisodeMinutes === "number" && Number.isFinite(latestEpisodeMinutes) && latestEpisodeMinutes > 0
+      ? `${formatMovieRuntime(latestEpisodeMinutes)} (latest episode)`
+      : "Not listed";
+  }
   const shortest = Math.min(...durations);
   const longest = Math.max(...durations);
   const range = shortest === longest
@@ -87,7 +91,9 @@ export function formatDetailCaption(
   const countries = details.production_countries?.map((country) => country.name).join(", ") || details.origin_country?.join(", ") || "Not listed";
   const languages = details.spoken_languages?.map((language) => language.english_name || language.name).filter(Boolean).join(", ") || "Not listed";
   const lead = leadCredits(details, kind);
-  const runtime = kind === "movie" ? formatMovieRuntime(details.runtime) : formatEpisodeRuntime(details.episode_run_time);
+  const runtime = kind === "movie"
+    ? formatMovieRuntime(details.runtime)
+    : formatEpisodeRuntime(details.episode_run_time, details.last_episode_to_air?.runtime);
   const header = [
     `*${escapeMarkdownV2(title)}${year ? ` \\(${escapeMarkdownV2(year)}\\)` : ""}*`,
     `*Type:* ${kind === "movie" ? "Movie" : "Series"}`,
@@ -126,9 +132,13 @@ export function formatSearchCaption(
   return `*${escapeMarkdownV2(title)}*\nType: ${escapeMarkdownV2(type)}\n\n${escapeMarkdownV2(overview)}`.slice(0, 1_020);
 }
 
-export function formatMoreDetails(details: TmdbDetails, kind: MediaKind, maxLength = 360): string {
+export function formatMoreDetails(details: TmdbDetails, kind: MediaKind, maxLength = 360, aggregateCrew: TmdbAggregateCrewCredit[] = []): string {
   const crew = details.credits?.crew ?? [];
-  const writers = crew.filter((entry) => ["Writer", "Screenplay", "Story"].includes(entry.job ?? "")).slice(0, 4).map((entry) => entry.name).join(", ") || "Not listed";
+  const writerJobs = new Set(["Writer", "Screenplay", "Story", "Teleplay"]);
+  const writers = [...new Set([
+    ...crew.filter((entry) => writerJobs.has(entry.job ?? "")).map((entry) => entry.name),
+    ...aggregateCrew.filter((entry) => entry.jobs?.some((job) => writerJobs.has(job.job))).map((entry) => entry.name),
+  ])].slice(0, 6).join(", ") || "Not listed";
   const studio = (kind === "tv" ? details.networks : details.production_companies)?.slice(0, 4).map((entry) => entry.name).join(", ") || "Not listed";
   const release = kind === "movie" ? details.release_date : details.first_air_date;
   const lines = [
@@ -155,7 +165,7 @@ export function getPoster(item: TmdbSearchItem | TmdbDetails, kind: MediaKind, r
     if (base.protocol !== "https:" && base.protocol !== "http:") return getPosterUrl(item.poster_path);
     const { imdb, rt } = getPosterRatingScores(ratings);
     const params = new URLSearchParams({ kind, id: String(item.id), path: item.poster_path });
-    params.set("v", "3");
+    params.set("v", "4");
     if (imdb) params.set("imdb", imdb);
     if (rt) params.set("rt", rt);
     return `${base.origin}/api/poster?${params.toString()}`;
