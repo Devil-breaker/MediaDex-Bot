@@ -25,7 +25,7 @@ const FONT: Record<string, string[]> = {
   "%": ["11001", "11010", "00100", "01000", "10110", "00110", "00000"],
 };
 
-function vectorText(value: string, left: number, centerY: number, color: string, scale = 1.7): string {
+function vectorText(value: string, left: number, centerY: number, color: string, scale = 2.5): string {
   const cell = scale;
   const top = centerY - (7 * cell) / 2;
   let markup = "";
@@ -52,18 +52,19 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   ];
   if (badges.length === 0) return undefined;
 
-  const widths = badges.map((badge) => Math.min(width - 40, Math.round(48 + (badge.label.length + 1 + badge.score.length) * 10.2)));
+  const glyphAdvance = 6 * 2.5;
+  const widths = badges.map((badge) => Math.min(width - 40, Math.round(48 + (badge.label.length + 1 + badge.score.length) * glyphAdvance)));
   const gap = 12;
   const total = widths.reduce((sum, item) => sum + item, 0) + gap * (badges.length - 1);
   let left = Math.max(20, Math.round((width - total) / 2));
   const markup = badges.map((badge, index) => {
     const badgeWidth = widths[index]!;
     const textLeft = left + 34;
-    const centerY = height - 45;
+    const centerY = height - 46;
     const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F4F7FB");
-    const scoreLeft = textLeft + (badge.label.length + 1) * 10.2;
+    const scoreLeft = textLeft + (badge.label.length + 1) * glyphAdvance;
     const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent);
-    const item = `<rect x="${left}" y="${height - 68}" width="${badgeWidth}" height="46" rx="15" fill="#101722" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.2"/><circle cx="${left + 20}" cy="${centerY}" r="5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
+    const item = `<rect x="${left}" y="${height - 72}" width="${badgeWidth}" height="52" rx="16" fill="#101722" fill-opacity="0.96" stroke="#FFFFFF" stroke-opacity="0.24"/><circle cx="${left + 20}" cy="${centerY}" r="5.5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
     left += badgeWidth + gap;
     return item;
   }).join("");
