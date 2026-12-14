@@ -163,7 +163,7 @@ export function getPoster(item: TmdbSearchItem | TmdbDetails, kind: MediaKind, r
     if (base.protocol !== "https:" && base.protocol !== "http:") return getPosterUrl(item.poster_path);
     const { imdb, rt } = getPosterRatingScores(ratings);
     const params = new URLSearchParams({ kind, id: String(item.id), path: item.poster_path });
-    params.set("v", "8");
+    params.set("v", "9");
     if (imdb) params.set("imdb", imdb);
     if (rt) params.set("rt", rt);
     return `${base.origin}/api/poster?${params.toString()}`;
