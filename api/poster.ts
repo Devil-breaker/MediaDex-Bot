@@ -25,9 +25,11 @@ const FONT: Record<string, string[]> = {
   "%": ["11001", "11010", "00100", "01000", "10110", "00110", "00000"],
 };
 
-function vectorText(value: string, left: number, centerY: number, color: string, scale = 3): string {
+function vectorText(value: string, left: number, centerY: number, color: string, scale = 3.2): string {
   const cell = scale;
   const top = centerY - (7 * cell) / 2;
+  const inset = cell * 0.07;
+  const markSize = cell - inset * 2;
   let markup = "";
   for (const [charIndex, character] of [...value].entries()) {
     if (character === " ") continue;
@@ -36,9 +38,9 @@ function vectorText(value: string, left: number, centerY: number, color: string,
     for (const [row, pattern] of glyph.entries()) {
       for (let column = 0; column < pattern.length; column += 1) {
         if (pattern[column] !== "1") continue;
-        const x = left + charIndex * 6 * cell + column * cell;
-        const y = top + row * cell;
-        markup += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell.toFixed(1)}" height="${cell.toFixed(1)}" rx="0.25" fill="${color}"/>`;
+        const x = left + charIndex * 6 * cell + column * cell + inset;
+        const y = top + row * cell + inset;
+        markup += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${markSize.toFixed(1)}" height="${markSize.toFixed(1)}" rx="${(cell * 0.36).toFixed(1)}" fill="${color}"/>`;
       }
     }
   }
@@ -52,7 +54,7 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   ];
   if (badges.length === 0) return undefined;
 
-  const scale = 3;
+  const scale = 3.2;
   const glyphAdvance = 6 * scale;
   const widths = badges.map((badge) => Math.round(62 + (badge.label.length + 1 + badge.score.length) * glyphAdvance));
   const total = widths.reduce((sum, item) => sum + item, 0);
