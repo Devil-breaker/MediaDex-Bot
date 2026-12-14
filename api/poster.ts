@@ -28,7 +28,7 @@ const GLYPHS: Record<string, string> = {
 function vectorText(value: string, left: number, centerY: number, color: string, scale: number, bold = false): string {
   const glyphHeight = 7 * scale;
   const top = centerY - glyphHeight / 2;
-  const strokeWidth = bold ? 1.7 : 1.3;
+  const strokeWidth = bold ? 1.6 : 1.2;
   return [...value].map((character, index) => {
     const path = GLYPHS[character];
     if (!path) return "";
@@ -44,8 +44,8 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   ];
   if (badges.length === 0) return undefined;
 
-  const labelScale = 3.2;
-  const scoreScale = 3.8;
+  const labelScale = 2.9;
+  const scoreScale = 3.4;
   const labelAdvance = 6 * labelScale;
   const scoreAdvance = 6 * scoreScale;
   const scoreGap = 12;
@@ -126,8 +126,35 @@ export default async function handler(request: IncomingMessage, response: Server
       })
       .png()
       .toBuffer();
+    const artworkWidth = Math.min(size, Math.round(artworkHeight * metadata.width / metadata.height));
+    const artworkLeft = Math.round((size - artworkWidth) / 2);
+    const gapWidth = artworkLeft;
+    const extensionWidth = Math.min(Math.round(size * 0.08), Math.floor(gapWidth * 0.45));
+    const sideExtensions: Array<{ input: Buffer; top: number; left: number }> = [];
+    if (extensionWidth > 0) {
+      const sourceStripWidth = Math.max(1, Math.min(24, Math.round(artworkWidth * 0.08)));
+      const [leftEdge, rightEdge] = await Promise.all([
+        sharp(artwork)
+          .extract({ left: artworkLeft, top: 0, width: sourceStripWidth, height: artworkHeight })
+          .resize(extensionWidth, artworkHeight, { fit: "fill" })
+          .blur(3)
+          .png()
+          .toBuffer(),
+        sharp(artwork)
+          .extract({ left: artworkLeft + artworkWidth - sourceStripWidth, top: 0, width: sourceStripWidth, height: artworkHeight })
+          .resize(extensionWidth, artworkHeight, { fit: "fill" })
+          .blur(3)
+          .png()
+          .toBuffer(),
+      ]);
+      sideExtensions.push(
+        { input: leftEdge, top: 0, left: 0 },
+        { input: rightEdge, top: 0, left: size - extensionWidth },
+      );
+    }
     const jpeg = await sharp(backdrop)
       .composite([
+        ...sideExtensions,
         { input: artwork, top: 0, left: 0 },
         ...(overlay ? [{ input: overlay, top: artworkHeight, left: 0 }] : []),
       ])
