@@ -1,7 +1,7 @@
 import type { Context } from "grammy";
 import { mangaInlineKeyboard } from "../../manga-data/keyboards.js";
 import { getMangaPosterUrl, mangaResultLabel, mangaTypeLabel } from "../../manga-data/presentation.js";
-import { searchMangaTitles } from "../../manga-data/mangaupdates-client.js";
+import { getMangaDetails, searchMangaTitles } from "../../manga-data/mangaupdates-client.js";
 import { formatMangaCaption } from "../../manga-data/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 
@@ -28,7 +28,24 @@ export async function answerMangaInlineQuery(ctx: Context, query: string): Promi
 
   let stage = "mangaupdates_search";
   try {
-    const results = (await searchMangaTitles(query)).slice(0, 10);
+    const searchResults = (await searchMangaTitles(query)).slice(0, 5);
+    stage = "mangaupdates_details";
+    const results = await Promise.all(searchResults.map(async (series) => {
+      if (series.status?.trim()) return series;
+      try {
+        const details = await getMangaDetails(series.series_id);
+        const status = details.status ?? series.status;
+        const completed = details.completed ?? series.completed;
+        return {
+          ...series,
+          ...(status !== undefined ? { status } : {}),
+          ...(completed !== undefined ? { completed } : {}),
+        };
+      } catch (error) {
+        logSafeFailure("manga_inline.details", error);
+        return series;
+      }
+    }));
     stage = "telegram_answer_inline_query";
     const inlineResults = results.map((series) => {
       const poster = getMangaPosterUrl(series);
