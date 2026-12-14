@@ -35,10 +35,10 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
 
     const username = escapeHtml(config.botUsername ? `@${config.botUsername}` : "@your_bot");
     await ctx.reply(
-      `<b>MediaDex</b>\n\nFind movies, series, Asian movies, and dramas with a command or inline search.\n\n` +
+      `<b>MediaDex</b>\n\nFind movies, series, Asian titles, manga, and novels with a command or inline search.\n\n` +
       `<b>Quick start</b>\n<code>/search Dune</code>\n\n` +
-      `Use <code>/m</code> for movies, <code>/s</code> for series, or <code>/a</code> for Asian titles.\n\n` +
-      `Inline: <code>${username} Dune</code>\nAsian inline: <code>${username} .a Parasite</code>\n\n` +
+      `Use <code>/m</code> for movies, <code>/s</code> for series, <code>/a</code> for Asian titles, or <code>/manga</code> for manga and novels.\n\n` +
+      `Inline: <code>${username} Dune</code>\nAsian: <code>${username} .a Parasite</code>\nManga: <code>${username} .m One Piece</code>\n\n` +
       `Use /help to see all options.`,
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
@@ -52,12 +52,14 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
       `<code>/m Dune</code>       Search movies only\n` +
       `<code>/s Dune</code>       Search series only\n` +
       `<code>/a Parasite</code>  Search Asian movies and dramas\n\n` +
+      `<code>/manga One Piece</code> Search manga, manhwa, manhua, webtoons, and novels\n\n` +
       `<b>Inline search</b>\n` +
       `Movies and series: <code>${username} Dune</code>\n` +
       `Asian titles: <code>${username} .a Parasite</code>\nChoose a result to send.\n\n` +
+      `Manga and novels: <code>${username} .m One Piece</code>\n\n` +
       `<b>Explore a result</b>\n` +
       `Use Cast &amp; Crew or More Details to expand the result. Trailer opens a YouTube search.\n\n` +
-      `Use <code>/a</code> or the inline <code>.a</code> prefix for Asian titles. These searches use MyDramaList.\n\n` +
+      `Use <code>/a</code> or <code>.a</code> for Asian titles (MyDramaList), and <code>/manga</code> or <code>.m</code> for comics and novels (MangaUpdates).\n\n` +
       `Send a command with a title to search. Plain text messages are ignored.`,
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
@@ -67,6 +69,7 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
     await ctx.reply(
       'Movie and TV metadata and images provided by <a href="https://www.themoviedb.org/">TMDB</a>. ' +
       'Asian movie and drama data provided by <a href="https://mydramalist.com/">MyDramaList</a> via Kuryana. ' +
+      'Manga and novel metadata provided by <a href="https://www.mangaupdates.com/">MangaUpdates</a>. ' +
       'This product uses the TMDB API but is not endorsed or certified by TMDB.',
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );

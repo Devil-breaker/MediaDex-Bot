@@ -6,6 +6,7 @@ const CACHE_CONTROL = "public, max-age=3600, s-maxage=86400, stale-while-revalid
 const GLYPHS: Record<string, string> = {
   I: "M0.5 0.7H4.5M2.5 0.7V6.3M0.5 6.3H4.5",
   M: "M0.5 6.3V0.7L2.5 3.2L4.5 0.7V6.3",
+  U: "M0.7 0.7V4.1C0.7 7 4.3 7 4.3 4.1V0.7",
   L: "M1 0.7V6.3H4.5",
   D: "M0.8 0.7V6.3H2.3C5.1 6.3 5.1 0.7 2.3 0.7Z",
   b: "M0.8 0.7V6.3M0.8 3.6C1.3 2.7 2 2.4 2.9 2.4C4.2 2.4 4.6 3.3 4.6 4.4C4.6 5.6 4 6.4 2.8 6.4C1.9 6.4 1.2 6 0.8 5.4",
@@ -38,11 +39,12 @@ function vectorText(value: string, left: number, centerY: number, color: string,
   }).join("");
 }
 
-function makeOverlay(width: number, height: number, imdb?: string, rt?: string, mdl?: string): Buffer | undefined {
+function makeOverlay(width: number, height: number, imdb?: string, rt?: string, mdl?: string, mu?: string): Buffer | undefined {
   const badges = [
     ...(imdb ? [{ label: "IMDb", score: `${imdb}/10`, accent: "#FFD166" }] : []),
     ...(rt ? [{ label: "RT", score: `${rt}%`, accent: "#FF8791" }] : []),
     ...(mdl ? [{ label: "MDL", score: `${mdl}/10`, accent: "#7DD3FC" }] : []),
+    ...(mu ? [{ label: "MU", score: `${mu}/10`, accent: "#C4B5FD" }] : []),
   ];
   if (badges.length === 0) return undefined;
 
@@ -86,12 +88,17 @@ export default async function handler(request: IncomingMessage, response: Server
   const path = url.searchParams.get("path") ?? "";
   const sourceType = url.searchParams.get("source") ?? "tmdb";
   const mdlPath = url.searchParams.get("poster") ?? "";
+  const mangaPath = url.searchParams.get("path") ?? "";
   const mdlVersion = url.searchParams.get("poster_v") ?? "";
   const imdbText = url.searchParams.get("imdb") ?? "";
   const rtText = url.searchParams.get("rt") ?? "";
-  const validKind = sourceType === "mdl" ? (kind === "movie" || kind === "drama") : (kind === "movie" || kind === "tv");
+  const validKind = sourceType === "mdl"
+    ? (kind === "movie" || kind === "drama")
+    : sourceType === "mu" ? kind === "manga" : (kind === "movie" || kind === "tv");
   const validSource = sourceType === "mdl"
     ? /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(mdlPath) && (!mdlVersion || /^\d+$/.test(mdlVersion))
+    : sourceType === "mu"
+      ? /^\/image\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(mangaPath)
     : sourceType === "tmdb" && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(path);
   if (!validKind || !validSource || !Number.isSafeInteger(id) || id <= 0) {
     response.statusCode = 400;
@@ -103,9 +110,13 @@ export default async function handler(request: IncomingMessage, response: Server
   const rt = /^\d{1,3}$/.test(rtText) && Number(rtText) <= 100 ? rtText : undefined;
   const mdlText = url.searchParams.get("mdl") ?? "";
   const mdl = /^(?:[1-9](?:\.\d)?|10(?:\.0)?)$/.test(mdlText) && Number(mdlText) <= 10 ? mdlText : undefined;
+  const muText = url.searchParams.get("mu") ?? "";
+  const mu = /^(?:[1-9](?:\.\d{1,2})?|10(?:\.0{1,2})?)$/.test(muText) && Number(muText) <= 10 ? muText : undefined;
   const sourceUrl = sourceType === "mdl"
     ? `https://i.mydramalist.com${mdlPath}${mdlVersion ? `?v=${mdlVersion}` : ""}`
-    : `https://image.tmdb.org/t/p/w500${path}`;
+    : sourceType === "mu"
+      ? `https://cdn.mangaupdates.com${mangaPath}`
+      : `https://image.tmdb.org/t/p/w500${path}`;
   try {
     const source = await fetch(sourceUrl, { signal: AbortSignal.timeout(7_000) });
     if (!source.ok) {
@@ -124,7 +135,7 @@ export default async function handler(request: IncomingMessage, response: Server
     // Telegram Android may crop tall photos to a square preview in chat. Put the complete
     // poster and rating strip inside a square canvas so neither is lost before opening it.
     const size = 500;
-    const overlay = makeOverlay(size, 84, imdb, rt, mdl);
+    const overlay = makeOverlay(size, 84, imdb, rt, mdl, mu);
     const footerHeight = overlay ? 84 : 0;
     const artworkHeight = size - footerHeight;
     const backdrop = await sharp(original)

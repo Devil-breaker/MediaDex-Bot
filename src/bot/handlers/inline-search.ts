@@ -2,6 +2,8 @@ import type { Bot } from "grammy";
 import type { AppConfig } from "../../config/env.js";
 import { parseAsianInlineQuery } from "./asian-search.js";
 import { answerAsianInlineQuery } from "./asian-inline-search.js";
+import { parseMangaInlineQuery } from "./manga-search.js";
+import { answerMangaInlineQuery } from "./manga-inline-search.js";
 import { getPosterRatingScores, getRatings } from "../../movie-data/mdblist-client.js";
 import { getDetails, searchTitles } from "../../movie-data/tmdb-client.js";
 import { formatSearchCaption, getPoster, resultLabel } from "../../presentation/format.js";
@@ -14,6 +16,11 @@ export function registerInlineSearchHandler(bot: Bot, config: AppConfig): void {
     const asianQuery = parseAsianInlineQuery(query);
     if (asianQuery !== undefined) {
       await answerAsianInlineQuery(ctx, config, asianQuery);
+      return;
+    }
+    const mangaQuery = parseMangaInlineQuery(query);
+    if (mangaQuery !== undefined) {
+      await answerMangaInlineQuery(ctx, mangaQuery);
       return;
     }
     if (query.length < 2) {
