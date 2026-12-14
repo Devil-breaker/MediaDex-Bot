@@ -11,7 +11,9 @@ const SUPPORTED_TYPES = [
 ];
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(new URL(path, API_BASE_URL), {
+  // A leading slash in `path` would reset URL resolution to the host root and
+  // drop `/v1`, returning 405 from MangaUpdates. Resolve endpoint paths within v1.
+  const response = await fetch(new URL(path.replace(/^\/+/, ""), `${API_BASE_URL}/`), {
     ...init,
     headers: {
       Accept: "application/json",
