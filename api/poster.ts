@@ -3,14 +3,46 @@ import sharp from "sharp";
 
 const CACHE_CONTROL = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
-function svgEscape(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character] ?? character);
+const FONT: Record<string, string[]> = {
+  I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+  b: ["10000", "10000", "10110", "11001", "10001", "10001", "11110"],
+  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+  "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+  "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
+  "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+  "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+  ".": ["00000", "00000", "00000", "00000", "00000", "00110", "00110"],
+  "/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
+  "%": ["11001", "11010", "00100", "01000", "10110", "00110", "00000"],
+};
+
+function vectorText(value: string, left: number, centerY: number, color: string, scale = 1.7): string {
+  const cell = scale;
+  const top = centerY - (7 * cell) / 2;
+  let markup = "";
+  for (const [charIndex, character] of [...value].entries()) {
+    if (character === " ") continue;
+    const glyph = FONT[character];
+    if (!glyph) continue;
+    for (const [row, pattern] of glyph.entries()) {
+      for (let column = 0; column < pattern.length; column += 1) {
+        if (pattern[column] !== "1") continue;
+        const x = left + charIndex * 6 * cell + column * cell;
+        const y = top + row * cell;
+        markup += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell.toFixed(1)}" height="${cell.toFixed(1)}" rx="0.25" fill="${color}"/>`;
+      }
+    }
+  }
+  return markup;
 }
 
 function makeOverlay(width: number, height: number, imdb?: string, rt?: string): Buffer | undefined {
@@ -20,13 +52,18 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string):
   ];
   if (badges.length === 0) return undefined;
 
-  const widths = badges.map((badge) => Math.min(width - 40, Math.round(48 + badge.score.length * 11)));
+  const widths = badges.map((badge) => Math.min(width - 40, Math.round(48 + (badge.label.length + 1 + badge.score.length) * 10.2)));
   const gap = 12;
   const total = widths.reduce((sum, item) => sum + item, 0) + gap * (badges.length - 1);
   let left = Math.max(20, Math.round((width - total) / 2));
   const markup = badges.map((badge, index) => {
     const badgeWidth = widths[index]!;
-    const item = `<rect x="${left}" y="${height - 68}" width="${badgeWidth}" height="46" rx="15" fill="#101722" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.2"/><circle cx="${left + 20}" cy="${height - 45}" r="5" fill="${badge.accent}"/><text x="${left + 34}" y="${height - 40}" fill="#F4F7FB" font-family="Arial, sans-serif" font-size="15" font-weight="700">${svgEscape(badge.label)} <tspan fill="${badge.accent}">${svgEscape(badge.score)}</tspan></text>`;
+    const textLeft = left + 34;
+    const centerY = height - 45;
+    const labelMarkup = vectorText(badge.label, textLeft, centerY, "#F4F7FB");
+    const scoreLeft = textLeft + (badge.label.length + 1) * 10.2;
+    const scoreMarkup = vectorText(badge.score, scoreLeft, centerY, badge.accent);
+    const item = `<rect x="${left}" y="${height - 68}" width="${badgeWidth}" height="46" rx="15" fill="#101722" fill-opacity="0.94" stroke="#FFFFFF" stroke-opacity="0.2"/><circle cx="${left + 20}" cy="${centerY}" r="5" fill="${badge.accent}"/>${labelMarkup}${scoreMarkup}`;
     left += badgeWidth + gap;
     return item;
   }).join("");
