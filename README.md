@@ -1,20 +1,22 @@
 # Telegram Movie Info Bot
 
-Telegram bot for movie and series search in private chats, groups, channels, and inline mode.
+Telegram bot for movie, series, Asian movie, and Asian drama search in private chats, groups, channels, and inline mode.
 
 ## Stack
 
 - TypeScript and grammY
 - TMDB for title, poster, synopsis, credits, seasons, and trailers
 - MDBList for IMDb, Rotten Tomatoes (RT), and other available ratings
+- Kuryana for MyDramaList (MDL) Asian movie and drama data
 - Vercel Node.js Function receiving Telegram webhook updates
 - Short-lived in-process cache to reduce repeated API calls
 
 ## Current behavior
 
 - Private chat or group: use `/search title`, `/m title` for movies, or `/s title` for series. Choose a matching title and year to view its poster, metadata, overview, and available scores. Ordinary text messages are ignored.
+- Asian titles: use `/a title` in a chat or `@BOT_USERNAME .a title` inline. These routes use Kuryana/MyDramaList only and never fall back to TMDB. Results show the MDL rating.
 - Channel: publish a search command such as `/search title` as a channel post; the bot must be an administrator with permission to post messages.
-- Inline: type `@BOT_USERNAME title` in a private chat, group, or channel; results show the title with release year, a poster with IMDb/RT badges, and buttons for Cast & Crew, More Details, and Trailer.
+- Inline: type `@BOT_USERNAME title` for TMDB results, or `@BOT_USERNAME .a title` for Asian results. Result lists stay compact and show title/year; selected results use the same poster and metadata layout as chat searches.
 - Private result posters use a generated JPEG with a small IMDb/RT badge when a public Vercel image endpoint is configured. Inline thumbnails keep the source poster.
 - Cast & Crew and More Details expand the existing result message; Back returns to the main result.
 - Any Telegram account can use the bot. Search commands work in private chats, groups, and channel posts; inline search works wherever Telegram supports inline mode.
@@ -26,6 +28,7 @@ Copy `.env.example` to `.env` for local development and fill in the values. Neve
 - `BOT_TOKEN`: token from @BotFather
 - `BOT_USERNAME`: bot username without `@`; required for inline More Details deep links
 - `TMDB_API_KEY`: TMDB API key
+- `KURYANA_API_BASE_URL`: optional Kuryana deployment URL; defaults to `https://kuryana-bay.vercel.app`
 - `MDBLIST_API_KEY`: optional for development; enables IMDb and RT scores
 - `TELEGRAM_WEBHOOK_SECRET`: optional secret checked on Vercel webhook requests
 - `POSTER_BASE_URL`: optional public Vercel project URL for local polling; deployed Vercel functions detect their own public URL automatically
@@ -37,7 +40,7 @@ npm install
 npm run dev
 ```
 
-The local entrypoint uses Telegram long polling. Try `/search Dune`, `/m Dune`, or `/s Game of Thrones` in a private chat. Stop polling before setting a production webhook for the same bot.
+The local entrypoint uses Telegram long polling. Try `/search Dune`, `/m Dune`, `/s Game of Thrones`, or `/a Parasite` in a private chat. For inline Asian search, try `@BOT_USERNAME .a Parasite`. Stop polling before setting a production webhook for the same bot.
 For rating badges while testing long polling locally, deploy the image endpoint and set `POSTER_BASE_URL` to that public deployment URL. Telegram cannot fetch generated images from a localhost URL.
 
 ## Vercel webhook
@@ -56,4 +59,4 @@ The current cache is best effort and lives in a warm server process. Vercel can 
 
 ## Attribution
 
-Run `/credits` in private chat for the TMDB and MDBList attribution notice. TMDB's terms also require its approved logo in the application's credits/about area; add the current official logo asset before deployment. MDBList free-tier public display is not permitted; the intended use is personal/household. The inline result can be shared by the user into another chat, so use only in line with the providers' terms.
+Run `/credits` in private chat for provider attribution. TMDB's terms also require its approved logo in the application's credits/about area; add the current official logo asset before deployment. MDBList free-tier public display is not permitted; the intended use is personal/household. Asian data is scraped from MyDramaList through Kuryana; it uses a separate route and cache.

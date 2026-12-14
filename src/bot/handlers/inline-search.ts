@@ -1,5 +1,7 @@
 import type { Bot } from "grammy";
 import type { AppConfig } from "../../config/env.js";
+import { parseAsianInlineQuery } from "./asian-search.js";
+import { answerAsianInlineQuery } from "./asian-inline-search.js";
 import { getPosterRatingScores, getRatings } from "../../movie-data/mdblist-client.js";
 import { getDetails, searchTitles } from "../../movie-data/tmdb-client.js";
 import { formatSearchCaption, getPoster, resultLabel } from "../../presentation/format.js";
@@ -9,6 +11,11 @@ import { logSafeFailure } from "../../utils/safe-log.js";
 export function registerInlineSearchHandler(bot: Bot, config: AppConfig): void {
   bot.on("inline_query", async (ctx) => {
     const query = ctx.inlineQuery.query.trim();
+    const asianQuery = parseAsianInlineQuery(query);
+    if (asianQuery !== undefined) {
+      await answerAsianInlineQuery(ctx, config, asianQuery);
+      return;
+    }
     if (query.length < 2) {
       await ctx.answerInlineQuery([], { cache_time: 0, is_personal: true });
       return;

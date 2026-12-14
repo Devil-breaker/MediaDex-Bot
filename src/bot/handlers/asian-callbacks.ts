@@ -1,0 +1,81 @@
+import type { Bot, Context } from "grammy";
+import type { AppConfig } from "../../config/env.js";
+import { getAsianCredits, getAsianDetails } from "../../asian-media/kuryana-client.js";
+import { asianDetailsKeyboard } from "../../asian-media/keyboards.js";
+import {
+  formatAsianCaption,
+  formatAsianCastCaption,
+  formatAsianMoreDetails,
+  getAsianMediaType,
+  getAsianPosterUrl,
+} from "../../asian-media/presentation.js";
+import { logSafeFailure } from "../../utils/safe-log.js";
+
+const asianCallbackPattern = /^a:(open|cast|more|back):(\d{1,12})$/;
+
+async function editAsianMessage(
+  ctx: Context,
+  caption: string,
+  keyboard: ReturnType<typeof asianDetailsKeyboard>,
+  poster?: string,
+): Promise<void> {
+  const linkPreviewOptions = poster
+    ? { url: poster, prefer_large_media: true, show_above_text: true }
+    : { is_disabled: true };
+  if (ctx.callbackQuery?.message?.photo) {
+    await ctx.editMessageCaption({ caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
+  } else if (ctx.callbackQuery?.message || ctx.callbackQuery?.inline_message_id) {
+    await ctx.editMessageText(caption, { parse_mode: "MarkdownV2", reply_markup: keyboard, link_preview_options: linkPreviewOptions });
+  } else {
+    await ctx.answerCallbackQuery({ text: "Could not update this result.", show_alert: true });
+  }
+}
+
+export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void {
+  bot.callbackQuery(asianCallbackPattern, async (ctx) => {
+    const match = asianCallbackPattern.exec(ctx.callbackQuery.data);
+    if (!match) return;
+    const action = match[1]!;
+    const id = Number(match[2]);
+    try {
+      const details = await getAsianDetails(id, config.kuryanaBaseUrl);
+      const type = getAsianMediaType(details.type) ?? "drama";
+      const poster = getAsianPosterUrl(id, type, details.poster, details.rating);
+
+      if (action === "open") {
+        await ctx.answerCallbackQuery();
+        const caption = formatAsianCaption(details);
+        const keyboard = asianDetailsKeyboard(details);
+        if (poster) {
+          await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
+        } else {
+          await ctx.reply(caption, { parse_mode: "MarkdownV2", reply_markup: keyboard });
+        }
+        return;
+      }
+
+      if (action === "cast") {
+        const credits = await getAsianCredits(id, config.kuryanaBaseUrl);
+        const main = formatAsianCaption(details, 100, 700);
+        const cast = formatAsianCastCaption(credits?.cast ?? {}, Math.max(40, 1_020 - main.length - 2));
+        await ctx.answerCallbackQuery();
+        await editAsianMessage(ctx, `${main}\n\n${cast}`, asianDetailsKeyboard(details, "cast"), poster);
+        return;
+      }
+
+      if (action === "back") {
+        await ctx.answerCallbackQuery();
+        await editAsianMessage(ctx, formatAsianCaption(details), asianDetailsKeyboard(details), poster);
+        return;
+      }
+
+      const main = formatAsianCaption(details, 100, 700);
+      const more = formatAsianMoreDetails(details, Math.max(40, 1_020 - main.length - 2));
+      await ctx.answerCallbackQuery();
+      await editAsianMessage(ctx, `${main}\n\n${more}`, asianDetailsKeyboard(details, "more"), poster);
+    } catch (error) {
+      logSafeFailure(`asian_callback.${action}`, error);
+      await ctx.answerCallbackQuery({ text: "Could not load this Asian title right now.", show_alert: true }).catch(() => undefined);
+    }
+  });
+}
