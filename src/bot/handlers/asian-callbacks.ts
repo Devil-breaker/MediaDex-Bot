@@ -37,16 +37,20 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
     if (!match) return;
     const action = match[1]!;
     const slug = match[2]!;
+    let stage = "details";
     try {
       const fetchedDetails = await getAsianDetails(slug, config.kuryanaBaseUrl);
       const details = fetchedDetails.slug ? fetchedDetails : { ...fetchedDetails, slug };
+      stage = "poster_and_keyboard";
       const type = getAsianMediaType(details.type) ?? "drama";
       const poster = getAsianPosterUrl(details.id, type, details.poster, details.rating);
 
       if (action === "open") {
+        stage = "format_result";
         await ctx.answerCallbackQuery();
         const caption = formatAsianCaption(details);
         const keyboard = asianDetailsKeyboard(details);
+        stage = "send_result";
         if (poster) {
           await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
         } else {
@@ -56,6 +60,7 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
       }
 
       if (action === "cast") {
+        stage = "cast";
         const credits = await getAsianCredits(slug, config.kuryanaBaseUrl);
         const main = formatAsianCaption(details, 100, 700);
         const cast = formatAsianCastCaption(credits?.cast ?? {}, Math.max(40, 1_020 - main.length - 2));
@@ -65,6 +70,7 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
       }
 
       if (action === "back") {
+        stage = "format_result";
         await ctx.answerCallbackQuery();
         await editAsianMessage(ctx, formatAsianCaption(details), asianDetailsKeyboard(details), poster);
         return;
@@ -75,7 +81,7 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
       await ctx.answerCallbackQuery();
       await editAsianMessage(ctx, `${main}\n\n${more}`, asianDetailsKeyboard(details, "more"), poster);
     } catch (error) {
-      logSafeFailure(`asian_callback.${action}`, error);
+      logSafeFailure(`asian_callback.${action}.${stage}`, error);
       await ctx.answerCallbackQuery({ text: "Could not load this Asian title right now.", show_alert: true }).catch(() => undefined);
     }
   });
