@@ -2,7 +2,7 @@ import type { Bot } from "grammy";
 import type { AppConfig } from "../../config/env.js";
 import { getDetails } from "../../movie-data/tmdb-client.js";
 import { getRatings } from "../../movie-data/mdblist-client.js";
-import { formatDetailCaption, getPoster } from "../../presentation/format.js";
+import { escapeHtml, formatDetailCaption, getPoster } from "../../presentation/format.js";
 import { detailsKeyboard } from "../../presentation/keyboards.js";
 import type { MediaKind } from "../../movie-data/types.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
@@ -33,18 +33,30 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
       return;
     }
 
+    const username = escapeHtml(config.botUsername ? `@${config.botUsername}` : "@your_bot");
     await ctx.reply(
-      "Send me a movie or series title to search. You can also use me inline: type @" +
-      (config.botUsername ?? "your_bot") +
-      " followed by a title in Telegram.",
+      `<b>MediaDex</b>\n\nFind a movie or series with a command, or search inline in any chat.\n\n` +
+      `<b>Quick start</b>\n<code>/search Dune</code>\n\n` +
+      `Use <code>/m</code> for movies or <code>/s</code> for series.\n\n` +
+      `Type <code>${username} Dune</code> in any chat to search inline.\n\n` +
+      `Use /help to see all options.`,
+      { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
   });
 
   bot.command("help", async (ctx) => {
+    const username = escapeHtml(config.botUsername ? `@${config.botUsername}` : "@your_bot");
     await ctx.reply(
-      "Search in private chat by sending a title, or search inline with @" +
-      (config.botUsername ?? "your_bot") +
-      " and a title. Use the buttons for cast, full details, and trailers.",
+      `<b>Search commands</b>\n\n` +
+      `<code>/search Dune</code>  Search movies and series\n` +
+      `<code>/m Dune</code>       Search movies only\n` +
+      `<code>/s Dune</code>       Search series only\n\n` +
+      `<b>Inline search</b>\n` +
+      `In any chat, type <code>${username} Dune</code>, then choose a result to send.\n\n` +
+      `<b>Explore a result</b>\n` +
+      `Use Cast &amp; Crew or More Details to expand the result. Trailer opens a YouTube search.\n\n` +
+      `Send a command with a title to search. Plain text messages are ignored.`,
+      { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
   });
 

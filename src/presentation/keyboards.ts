@@ -24,7 +24,7 @@ export function detailsKeyboard(details: TmdbDetails, kind: MediaKind, view: "ma
 export function searchKeyboard(results: TmdbSearchResult[]): InlineKeyboard {
   const keyboard = new InlineKeyboard();
   for (const result of results) {
-    const label = `${resultLabel(result)} · Type: ${result.kind === "movie" ? "Movie" : "Series"}`;
+    const label = resultLabel(result);
     keyboard.text(label.slice(0, 60), `open:${result.kind}:${result.item.id}`).row();
   }
   return keyboard;

@@ -1,23 +1,25 @@
 import type { Bot, Context } from "grammy";
 import type { AppConfig } from "../../config/env.js";
+import type { MediaKind } from "../../movie-data/types.js";
 import { searchTitles } from "../../movie-data/tmdb-client.js";
 import { searchKeyboard } from "../../presentation/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 
 export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void {
-  const handleSearch = async (ctx: Context, text: string): Promise<void> => {
+  const handleSearch = async (ctx: Context, text: string, kind?: MediaKind): Promise<void> => {
     const query = text.trim();
-    if (query.startsWith("/")) return;
     if (query.length < 2) {
-      await ctx.reply("Send at least two characters to search for a movie or series.");
+      const command = kind === "movie" ? "/m" : kind === "tv" ? "/s" : "/search";
+      await ctx.reply(`Add a title after the command, like <code>${command} Dune</code>.`, { parse_mode: "HTML" });
       return;
     }
 
     let stage = "tmdb_search";
     try {
-      const results = await searchTitles(query, config.tmdbApiKey);
+      const results = await searchTitles(query, config.tmdbApiKey, kind);
       if (results.length === 0) {
-        await ctx.reply("I couldn’t find a matching movie or series. Try adding the release year.");
+        const category = kind === "movie" ? "movie" : kind === "tv" ? "series" : "movie or series";
+        await ctx.reply(`I couldn’t find a matching ${category}. Try adding the release year.`);
         return;
       }
       stage = "telegram_reply";
@@ -28,6 +30,16 @@ export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void 
     }
   };
 
-  bot.on("message:text", (ctx) => handleSearch(ctx, ctx.message.text));
-  bot.on("channel_post:text", (ctx) => handleSearch(ctx, ctx.channelPost.text));
+  const handleCommand = (ctx: Context, text: string): Promise<void> | undefined => {
+    const match = /^\/(search|m|s)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/i.exec(text.trim());
+    if (!match) return undefined;
+    const [, command, target, query = ""] = match;
+    if (target && (!config.botUsername || target.toLowerCase() !== config.botUsername.toLowerCase())) return undefined;
+    const normalizedCommand = command!.toLowerCase();
+    const kind = normalizedCommand === "m" ? "movie" : normalizedCommand === "s" ? "tv" : undefined;
+    return handleSearch(ctx, query, kind);
+  };
+
+  bot.on("message:text", (ctx) => handleCommand(ctx, ctx.message.text));
+  bot.on("channel_post:text", (ctx) => handleCommand(ctx, ctx.channelPost.text));
 }

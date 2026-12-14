@@ -12,12 +12,12 @@ Telegram bot for movie and series search in private chats, groups, channels, and
 
 ## Current behavior
 
-- Private chat or group: send a title, choose a matching result, then view its poster, year, type, runtime or seasons, overview, and available scores.
-- Channel: publish a title as a channel post to search; the bot must be an administrator with permission to post messages.
+- Private chat or group: use `/search title`, `/m title` for movies, or `/s title` for series. Choose a matching title and year to view its poster, metadata, overview, and available scores. Ordinary text messages are ignored.
+- Channel: publish a search command such as `/search title` as a channel post; the bot must be an administrator with permission to post messages.
 - Inline: type `@BOT_USERNAME title` in a private chat, group, or channel; results show the title with release year, a poster with IMDb/RT badges, and buttons for Cast & Crew, More Details, and Trailer.
 - Private result posters use a generated JPEG with a small IMDb/RT badge when a public Vercel image endpoint is configured. Inline thumbnails keep the source poster.
 - Cast & Crew and More Details expand the existing result message; Back returns to the main result.
-- Any Telegram account can use the bot. Text searches work in private chats, groups, and channel posts; inline search works wherever Telegram supports inline mode.
+- Any Telegram account can use the bot. Search commands work in private chats, groups, and channel posts; inline search works wherever Telegram supports inline mode.
 
 ## Environment variables
 
@@ -37,7 +37,7 @@ npm install
 npm run dev
 ```
 
-The local entrypoint uses Telegram long polling. Stop it before setting a production webhook for the same bot.
+The local entrypoint uses Telegram long polling. Try `/search Dune`, `/m Dune`, or `/s Game of Thrones` in a private chat. Stop polling before setting a production webhook for the same bot.
 For rating badges while testing long polling locally, deploy the image endpoint and set `POSTER_BASE_URL` to that public deployment URL. Telegram cannot fetch generated images from a localhost URL.
 
 ## Vercel webhook

@@ -65,20 +65,24 @@ export function getReleaseLabel(details: TmdbDetails, kind: MediaKind): string |
   return `${start}–present`;
 }
 
-export async function searchTitles(query: string, apiKey: string): Promise<TmdbSearchResult[]> {
+export async function searchTitles(query: string, apiKey: string, kind?: MediaKind): Promise<TmdbSearchResult[]> {
   const normalized = query.trim();
   if (normalized.length < 2) return [];
-  return cache.remember(`tmdb:search:${normalized.toLowerCase()}`, 15 * 60, async () => {
-    const data = await request<TmdbSearchResponse>("/search/multi", apiKey, {
+  const searchType = kind ?? "multi";
+  return cache.remember(`tmdb:search:${searchType}:${normalized.toLowerCase()}`, 15 * 60, async () => {
+    const endpoint = kind === "movie" ? "/search/movie" : kind === "tv" ? "/search/tv" : "/search/multi";
+    const data = await request<TmdbSearchResponse>(endpoint, apiKey, {
       query: normalized,
       include_adult: "false",
       page: "1",
     });
-    return data.results
-      .filter((item): item is TmdbSearchItem & { media_type: "movie" | "tv" } =>
-        item.media_type === "movie" || item.media_type === "tv")
+    const items = kind
+      ? data.results
+      : data.results.filter((item): item is TmdbSearchItem & { media_type: "movie" | "tv" } =>
+        item.media_type === "movie" || item.media_type === "tv");
+    return items
       .slice(0, 8)
-      .map((item) => ({ item, kind: item.media_type === "movie" ? "movie" : "tv" }));
+      .map((item) => ({ item, kind: kind ?? (item.media_type === "movie" ? "movie" : "tv") }));
   });
 }
 
