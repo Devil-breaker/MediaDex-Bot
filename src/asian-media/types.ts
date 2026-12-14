@@ -2,7 +2,7 @@ export type AsianMediaType = "movie" | "drama";
 
 export interface KuryanaSearchTitle {
   id: number;
-  slug: string;
+  slug?: string;
   title: string;
   type?: string | null;
   year?: number | null;
@@ -33,6 +33,7 @@ export interface KuryanaCreditsResponse {
 
 export interface KuryanaDetails {
   id: number;
+  slug?: string | null;
   title?: string | null;
   complete_title?: string | null;
   year?: number | null;

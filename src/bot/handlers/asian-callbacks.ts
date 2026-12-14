@@ -11,7 +11,7 @@ import {
 } from "../../asian-media/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 
-const asianCallbackPattern = /^a:(open|cast|more|back):(\d{1,12})$/;
+const asianCallbackPattern = /^a:(open|cast|more|back):([A-Za-z0-9_-]{1,100})$/;
 
 async function editAsianMessage(
   ctx: Context,
@@ -36,11 +36,12 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
     const match = asianCallbackPattern.exec(ctx.callbackQuery.data);
     if (!match) return;
     const action = match[1]!;
-    const id = Number(match[2]);
+    const slug = match[2]!;
     try {
-      const details = await getAsianDetails(id, config.kuryanaBaseUrl);
+      const fetchedDetails = await getAsianDetails(slug, config.kuryanaBaseUrl);
+      const details = fetchedDetails.slug ? fetchedDetails : { ...fetchedDetails, slug };
       const type = getAsianMediaType(details.type) ?? "drama";
-      const poster = getAsianPosterUrl(id, type, details.poster, details.rating);
+      const poster = getAsianPosterUrl(details.id, type, details.poster, details.rating);
 
       if (action === "open") {
         await ctx.answerCallbackQuery();
@@ -55,7 +56,7 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
       }
 
       if (action === "cast") {
-        const credits = await getAsianCredits(id, config.kuryanaBaseUrl);
+        const credits = await getAsianCredits(slug, config.kuryanaBaseUrl);
         const main = formatAsianCaption(details, 100, 700);
         const cast = formatAsianCastCaption(credits?.cast ?? {}, Math.max(40, 1_020 - main.length - 2));
         await ctx.answerCallbackQuery();

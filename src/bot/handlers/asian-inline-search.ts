@@ -39,7 +39,7 @@ export async function answerAsianInlineQuery(ctx: Context, config: AppConfig, qu
       .slice(0, 5);
     stage = "kuryana_details_and_result_build";
     const inlineResults = await Promise.all(results.map(async (result) => {
-      const details = await getAsianDetails(result.id, config.kuryanaBaseUrl).catch((error: unknown) => {
+      const details = await getAsianDetails(result.slug ?? result.id, config.kuryanaBaseUrl).catch((error: unknown) => {
         logSafeFailure("asian_inline.kuryana_details", error);
         return undefined;
       });

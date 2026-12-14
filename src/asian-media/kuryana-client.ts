@@ -33,19 +33,27 @@ export function searchAsianTitles(query: string, baseUrl: string): Promise<Kurya
   });
 }
 
-export function getAsianDetails(id: number, baseUrl: string): Promise<KuryanaDetails> {
-  return cache.remember(`kuryana:details:${id}`, DETAILS_TTL_SECONDS, async () => {
-    const response = await request<KuryanaDetailsResponse>(baseUrl, `/v2/dramas/${id}`);
-    if (!response.success || !response.data || response.data.id !== id) {
+function normalizeSlug(slugOrId: string | number): string {
+  const value = String(slugOrId).trim();
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(value)) throw new Error("Invalid Kuryana title identifier");
+  return value;
+}
+
+export function getAsianDetails(slugOrId: string | number, baseUrl: string): Promise<KuryanaDetails> {
+  const slug = normalizeSlug(slugOrId);
+  return cache.remember(`kuryana:details:${slug.toLowerCase()}`, DETAILS_TTL_SECONDS, async () => {
+    const response = await request<KuryanaDetailsResponse>(baseUrl, `/v2/dramas/${encodeURIComponent(slug)}`);
+    if (!response.success || !response.data || typeof response.data.id !== "number") {
       throw new Error("Kuryana returned invalid title details");
     }
     return response.data;
   });
 }
 
-export function getAsianCredits(id: number, baseUrl: string): Promise<KuryanaCreditsResponse["data"]> {
-  return cache.remember(`kuryana:credits:${id}`, DETAILS_TTL_SECONDS, async () => {
-    const response = await request<KuryanaCreditsResponse>(baseUrl, `/v2/dramas/${id}/cast`);
+export function getAsianCredits(slugOrId: string | number, baseUrl: string): Promise<KuryanaCreditsResponse["data"]> {
+  const slug = normalizeSlug(slugOrId);
+  return cache.remember(`kuryana:credits:${slug.toLowerCase()}`, DETAILS_TTL_SECONDS, async () => {
+    const response = await request<KuryanaCreditsResponse>(baseUrl, `/v2/dramas/${encodeURIComponent(slug)}/cast`);
     if (!response.success || !response.data) throw new Error("Kuryana returned invalid credits");
     return response.data;
   });
