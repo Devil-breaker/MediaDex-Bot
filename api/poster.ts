@@ -114,16 +114,17 @@ export default async function handler(request: IncomingMessage, response: Server
     const overlay = makeOverlay(size, 84, imdb, rt);
     const footerHeight = overlay ? 84 : 0;
     const artworkHeight = size - footerHeight;
-    const averageColor = await sharp(original).resize(1, 1).removeAlpha().raw().toBuffer();
+    const averageColor = await sharp(original).resize(1, 1, { fit: "fill" }).removeAlpha().raw().toBuffer();
     const navy = [11, 20, 32];
     const tint = `#${navy.map((base, index) =>
-      Math.round((averageColor[index] ?? base) * 0.3 + base * 0.7).toString(16).padStart(2, "0")
+      Math.round((averageColor[index] ?? base) * 0.65 + base * 0.35).toString(16).padStart(2, "0")
     ).join("")}`;
+    const edge = "#18212D";
     const backdrop = Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
       `<defs><linearGradient id="side" x1="0" y1="0" x2="1" y2="0">` +
-      `<stop offset="0" stop-color="#0B1420"/><stop offset="0.3" stop-color="${tint}"/>` +
-      `<stop offset="0.7" stop-color="${tint}"/><stop offset="1" stop-color="#0B1420"/>` +
+      `<stop offset="0" stop-color="${edge}"/><stop offset="0.22" stop-color="${tint}"/>` +
+      `<stop offset="0.78" stop-color="${tint}"/><stop offset="1" stop-color="${edge}"/>` +
       `</linearGradient></defs><rect width="${size}" height="${size}" fill="url(#side)"/></svg>`,
     );
     const artwork = await sharp(original)
