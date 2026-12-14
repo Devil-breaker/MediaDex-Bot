@@ -20,25 +20,31 @@ export function mangaTypeLabel(series: MangaSeries): string {
   return isWebtoon && series.type?.toLowerCase() === "manhwa" ? "Webtoon · Manhwa" : series.type || "Series";
 }
 
-function statusParts(series: MangaSeries): { status: string; volumes?: number } {
+function statusParts(series: MangaSeries): { status: string; volumes?: number; chapters?: number } {
   const raw = clean(series.status);
   const volumes = /\b(\d+)\s+volumes?\b/i.exec(raw)?.[1];
+  const primaryStatus = raw.split(/\bS\d+\s*:/i, 1)[0] ?? raw;
+  const chapters = /\b(\d+)\s+chapters?\b/i.exec(primaryStatus)?.[1];
+  const counts = {
+    ...(volumes ? { volumes: Number(volumes) } : {}),
+    ...(chapters ? { chapters: Number(chapters) } : {}),
+  };
   if (series.completed === true || /\bcomplete(?:d)?\b/i.test(raw)) {
-    return { status: "Completed", ...(volumes ? { volumes: Number(volumes) } : {}) };
+    return { status: "Completed", ...counts };
   }
   if (/\bongoing|publishing\b/i.test(raw)) {
-    return { status: "Ongoing", ...(volumes ? { volumes: Number(volumes) } : {}) };
+    return { status: "Ongoing", ...counts };
   }
   if (/\bhiatus|suspended\b/i.test(raw)) {
-    return { status: "Hiatus", ...(volumes ? { volumes: Number(volumes) } : {}) };
+    return { status: "Hiatus", ...counts };
   }
   if (/\bcancelled|canceled|discontinued\b/i.test(raw)) {
-    return { status: "Cancelled", ...(volumes ? { volumes: Number(volumes) } : {}) };
+    return { status: "Cancelled", ...counts };
   }
   const conciseStatus = /\(([^)]+)\)/.exec(raw)?.[1]?.trim();
-  if (conciseStatus) return { status: conciseStatus, ...(volumes ? { volumes: Number(volumes) } : {}) };
-  if (volumes) return { status: "Not listed", volumes: Number(volumes) };
-  if (raw) return { status: raw.slice(0, 40) };
+  if (conciseStatus) return { status: conciseStatus, ...counts };
+  if (volumes || chapters) return { status: "Not listed", ...counts };
+  if (raw) return { status: raw.slice(0, 40), ...counts };
   if (series.completed === false) return { status: "Ongoing" };
   return { status: "Not listed" };
 }
@@ -73,6 +79,7 @@ export function formatMangaCaption(series: MangaSeries, maxOverview = 600, maxLe
     `*Status:* ${escapeMarkdownV2(status.status)}`,
     ...(year ? [`*Year:* ${year}`] : []),
     ...(status.volumes ? [`*Volumes:* ${status.volumes}`] : []),
+    ...(status.chapters ? [`*Chapters:* ${status.chapters}`] : []),
     `*Genres:* ${escapeMarkdownV2(genres.join(", ") || "Not listed")}`,
     ...authorLines(series),
   ].join("\n");
