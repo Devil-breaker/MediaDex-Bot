@@ -32,31 +32,19 @@ export function registerInlineSearchHandler(bot: Bot, config: AppConfig): void {
         const title = resultLabel(result);
         const imdb = getPosterRatingScores(ratings).imdb;
         const description = `Type: ${result.kind === "movie" ? "Movie" : "Series"}${imdb ? ` · IMDb ${imdb}/10` : ""}`;
-        if (poster) {
-          // Use a photo result so Telegram sends the poster as media instead of rendering
-          // it as a tappable link preview. Clients then display the portrait image uncropped.
-          return {
-            type: "photo" as const,
-            id: `${result.kind}-${result.item.id}`,
-            photo_url: poster,
-            thumbnail_url: poster,
-            title,
-            description,
-            caption,
-            parse_mode: "MarkdownV2" as const,
-            reply_markup: keyboard,
-          };
-        }
         return {
           type: "article" as const,
           id: `${result.kind}-${result.item.id}`,
           title,
           description,
+          ...(poster ? { thumbnail_url: poster, thumbnail_width: 100, thumbnail_height: 100 } : {}),
           reply_markup: keyboard,
           input_message_content: {
             message_text: caption,
             parse_mode: "MarkdownV2" as const,
-            link_preview_options: { is_disabled: true },
+            link_preview_options: poster
+              ? { url: poster, prefer_large_media: true, show_above_text: true }
+              : { is_disabled: true },
           },
         };
       }));
