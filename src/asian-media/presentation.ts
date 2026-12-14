@@ -105,6 +105,10 @@ export function formatAsianCaption(details: KuryanaDetails, maxOverview = 600, m
   const type = getAsianMediaType(details.type);
   const year = getAsianYear(details);
   const title = clean(details.complete_title) || `${clean(details.title) || "Untitled"}${year ? ` (${year})` : ""}`;
+  const alternateTitles = (details.also_known_as ?? []).map((item) => clean(item)).filter(Boolean);
+  const alternateTitleLine = alternateTitles.length
+    ? `*Also known as:* ${escapeMarkdownV2(alternateTitles.slice(0, 3).join(" · "))}`
+    : undefined;
   const status = asianStatus(details, type);
   const runtime = formatDuration(details.duration);
   const director = type === "movie"
@@ -112,6 +116,7 @@ export function formatAsianCaption(details: KuryanaDetails, maxOverview = 600, m
     : clean(details.director) || "Not listed";
   const header = [
     `*${escapeMarkdownV2(title)}*`,
+    ...(alternateTitleLine ? [alternateTitleLine] : []),
     `*Type:* ${type === "movie" ? "Movie" : "Drama"}`,
     `*Status:* ${escapeMarkdownV2(status)}`,
     ...(type === "movie"
