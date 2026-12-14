@@ -41,12 +41,14 @@ export interface KuryanaDetails {
   also_known_as?: string[] | null;
   type?: string | null;
   country?: string | null;
+  language?: string | null;
   release_date?: string | null;
   aired?: string | null;
   aired_on?: string | null;
   original_network?: string | null;
   duration?: string | null;
   episodes?: number | null;
+  seasons?: number | null;
   rating?: number | null;
   scored_by?: number | null;
   ranked?: number | null;

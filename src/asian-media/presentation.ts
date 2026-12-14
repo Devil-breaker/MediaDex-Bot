@@ -3,6 +3,28 @@ import type { AsianMediaType, KuryanaCredit, KuryanaDetails, KuryanaSearchTitle 
 
 const DATE_PATTERN = /\b(?:19|20)\d{2}\b/;
 
+const COUNTRY_LANGUAGES: Array<[RegExp, string]> = [
+  [/\b(south korea|korea, republic of|republic of korea)\b/i, "Korean"],
+  [/\b(north korea|korea, democratic people's republic of)\b/i, "Korean"],
+  [/\bhong kong\b/i, "Cantonese"],
+  [/\b(taiwan|china|mainland china)\b/i, "Mandarin Chinese"],
+  [/\bjapan\b/i, "Japanese"],
+  [/\bthailand\b/i, "Thai"],
+  [/\bphilippines\b/i, "Filipino / English"],
+  [/\bindonesia\b/i, "Indonesian"],
+  [/\bvietnam\b/i, "Vietnamese"],
+  [/\bindia\b/i, "Hindi / regional languages"],
+  [/\bsingapore\b/i, "English / Mandarin Chinese"],
+  [/\bmalaysia\b/i, "Malay / English"],
+  [/\bturkey\b/i, "Turkish"],
+  [/\bfrance\b/i, "French"],
+  [/\bgermany\b/i, "German"],
+  [/\bitaly\b/i, "Italian"],
+  [/\bspain\b/i, "Spanish"],
+  [/\b(brazil|portugal)\b/i, "Portuguese"],
+  [/\b(united states|united kingdom|england|canada|australia|new zealand|ireland)\b/i, "English"],
+];
+
 export function getAsianMediaType(type: string | null | undefined): AsianMediaType | undefined {
   const normalized = type?.toLowerCase() ?? "";
   if (/\bmovie\b/.test(normalized)) return "movie";
@@ -44,6 +66,36 @@ function clean(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
 }
 
+function inferLanguage(country: string | null | undefined): string {
+  const countries = clean(country).split(/\s*[,;]\s*/).filter(Boolean);
+  const languages = countries.map((entry) => COUNTRY_LANGUAGES.find(([pattern]) => pattern.test(entry))?.[1]);
+  const inferred = [...new Set(languages.filter((language): language is string => Boolean(language)))];
+  return inferred.length ? `${inferred.join(", ")} (inferred)` : "Not listed";
+}
+
+function statusFromDates(value: string | null | undefined): string | undefined {
+  const aired = clean(value);
+  if (!aired) return undefined;
+  if (/\b(ongoing|currently airing|airing|present)\b/i.test(aired)) return "Ongoing";
+  const parts = aired.split(/\s+(?:to|through|–|—|-)\s+/i).filter(Boolean);
+  const dates = parts.map((part) => Date.parse(part)).filter(Number.isFinite);
+  if (!dates.length) return undefined;
+  const now = Date.now();
+  if (dates[0]! > now) return "Upcoming";
+  if (dates.length > 1 && dates[dates.length - 1]! > now) return "Ongoing";
+  return "Released";
+}
+
+function asianStatus(details: KuryanaDetails, type: AsianMediaType | undefined): string {
+  const dateStatus = statusFromDates(type === "movie" ? details.release_date : details.aired);
+  if (dateStatus) return dateStatus;
+  const year = getAsianYear(details);
+  if (year && year < new Date().getFullYear()) return "Released";
+  if (year && year > new Date().getFullYear()) return "Upcoming";
+  if ((details.episodes ?? 0) > 0) return "Released";
+  return "Not listed";
+}
+
 function overviewBlock(text: string): string {
   const escaped = escapeMarkdownV2(text).split("\n").map((line, index) => index === 0 ? line : `>${line}`).join("\n");
   return `\n\n*Plot / Summary*\n**>${escaped}||`;
@@ -53,9 +105,7 @@ export function formatAsianCaption(details: KuryanaDetails, maxOverview = 600, m
   const type = getAsianMediaType(details.type);
   const year = getAsianYear(details);
   const title = clean(details.complete_title) || `${clean(details.title) || "Untitled"}${year ? ` (${year})` : ""}`;
-  const status = type === "movie"
-    ? details.release_date && Date.parse(`${details.release_date}T00:00:00Z`) > Date.now() ? "Upcoming" : details.release_date ? "Released" : "Not listed"
-    : "Not listed";
+  const status = asianStatus(details, type);
   const runtime = formatDuration(details.duration);
   const director = type === "movie"
     ? clean(details.screenwriter_and_director) || clean(details.director) || "Not listed"
@@ -68,12 +118,12 @@ export function formatAsianCaption(details: KuryanaDetails, maxOverview = 600, m
       ? [`*Runtime:* ${escapeMarkdownV2(runtime)}`]
       : [
         `*Runtime per Episode:* ${escapeMarkdownV2(runtime)}`,
-        "*Seasons:* Not listed",
+        ...(typeof details.seasons === "number" && details.seasons > 0 ? [`*Seasons:* ${details.seasons}`] : []),
         `*Episodes:* ${details.episodes ?? "Not listed"}`,
       ]),
     `*Genres:* ${escapeMarkdownV2(details.genres?.join(", ") || "Not listed")}`,
     `*Country:* ${escapeMarkdownV2(clean(details.country) || "Not listed")}`,
-    "*Language:* Not listed",
+    `*Language:* ${escapeMarkdownV2(clean(details.language) || inferLanguage(details.country))}`,
     `*${type === "movie" ? "Director / Screenwriter" : "Director"}:* ${escapeMarkdownV2(director)}`,
   ].join("\n");
 
