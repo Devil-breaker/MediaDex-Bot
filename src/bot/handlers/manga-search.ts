@@ -3,6 +3,7 @@ import { searchMangaTitles } from "../../manga-data/mangaupdates-client.js";
 import { mangaSearchKeyboard } from "../../manga-data/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { replyToCurrentMessage } from "../../utils/reply-context.js";
+import { cacheSearchList, encodeSearchListContext } from "../../utils/search-list-context.js";
 
 export function parseMangaInlineQuery(raw: string): string | undefined {
   const match = /^\.m(?:\s+([\s\S]*))?$/i.exec(raw.trim());
@@ -23,10 +24,13 @@ export async function replyWithMangaSearch(ctx: Context, query: string): Promise
       await ctx.reply("No matching manga or novel was found. Try another title or add its publication year.", replyToCurrentMessage(ctx));
       return;
     }
+    const replyToMessageId = ctx.message?.message_id ?? ctx.channelPost?.message_id;
+    const searchContext = encodeSearchListContext({ source: "manga", ...(replyToMessageId ? { replyToMessageId } : {}) }, normalized);
+    cacheSearchList(searchContext, results);
     stage = "telegram_reply";
     await ctx.reply("Choose a manga, manhwa, manhua, novel, or webtoon:", {
       ...replyToCurrentMessage(ctx),
-      reply_markup: mangaSearchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+      reply_markup: mangaSearchKeyboard(results, replyToMessageId, searchContext),
     });
   } catch (error) {
     logSafeFailure(`manga_search.${stage}`, error);

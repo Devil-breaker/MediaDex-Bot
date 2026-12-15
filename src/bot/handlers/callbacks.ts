@@ -7,8 +7,9 @@ import { detailsKeyboard } from "../../presentation/keyboards.js";
 import type { MediaKind } from "../../movie-data/types.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { decodeReplyMessageId, replyToMessage } from "../../utils/reply-context.js";
+import { decodeSearchListContext } from "../../utils/search-list-context.js";
 
-const callbackPattern = /^(open|cast|more|back):(movie|tv):(\d+)(:r)?(?::q([0-9a-z]+))?$/i;
+const callbackPattern = /^(open|cast|more|back):(movie|tv):(\d+)(?::c([A-Za-z0-9_-]{1,256}))?(:r)?(?::q([0-9a-z]+))?$/i;
 
 export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
   bot.callbackQuery(callbackPattern, async (ctx) => {
@@ -17,7 +18,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
     const action = match[1]!;
     const kind = match[2] as MediaKind;
     const id = Number(match[3]);
-    const hasSearchResults = Boolean(match[4]);
+    const searchContext = match[4];
     try {
       // Existing photo captions already contain the generated rating badge. Only fetch ratings
       // when opening a fresh result or when building a link preview for a text message.
@@ -28,7 +29,9 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
       ]);
       const poster = getPoster(details, kind, ratings);
       const originalReply = replyToMessage(
-        decodeReplyMessageId(match[5]) ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
+        decodeSearchListContext(searchContext ?? "")?.replyToMessageId
+          ?? decodeReplyMessageId(match[6])
+          ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
       );
       const linkPreviewOptions = poster
         ? { url: poster, prefer_large_media: true, show_above_text: true }
@@ -38,9 +41,12 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         await ctx.answerCallbackQuery();
         const caption = formatDetailCaption(details, kind);
         if (poster) {
-          await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", true) });
+          await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", searchContext) });
         } else {
-          await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", true) });
+          await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", searchContext) });
+        }
+        if (searchContext && ctx.callbackQuery.message) {
+          await ctx.deleteMessage().catch((error: unknown) => logSafeFailure("callback.delete_search_list", error));
         }
         return;
       }
@@ -49,7 +55,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         const main = formatDetailCaption(details, kind, 100, 700);
         const cast = castCaption(details, Math.max(20, 1_020 - main.length - 2));
         const caption = `${main}\n\n${cast}`;
-        const keyboard = detailsKeyboard(details, kind, "cast", hasSearchResults);
+        const keyboard = detailsKeyboard(details, kind, "cast", searchContext);
         await ctx.answerCallbackQuery();
         if (ctx.callbackQuery.message?.photo) {
           await ctx.editMessageCaption({ caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
@@ -63,7 +69,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
 
       if (action === "back") {
         const caption = formatDetailCaption(details, kind);
-        const keyboard = detailsKeyboard(details, kind, "main", hasSearchResults);
+        const keyboard = detailsKeyboard(details, kind, "main", searchContext);
         await ctx.answerCallbackQuery();
         if (ctx.callbackQuery.message?.photo) {
           await ctx.editMessageCaption({ caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
@@ -83,7 +89,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         })
         : undefined;
       const moreDetails = formatMoreDetails(details, kind, Math.max(20, 1_020 - main.length - 2), aggregateCredits?.crew);
-      const keyboard = detailsKeyboard(details, kind, "more", hasSearchResults);
+      const keyboard = detailsKeyboard(details, kind, "more", searchContext);
       const content = `${main}\n\n${moreDetails}`;
       await ctx.answerCallbackQuery();
       if (ctx.callbackQuery.message?.photo) {

@@ -11,8 +11,9 @@ import {
 } from "../../asian-media/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { decodeReplyMessageId, replyToMessage } from "../../utils/reply-context.js";
+import { decodeSearchListContext } from "../../utils/search-list-context.js";
 
-const asianCallbackPattern = /^a:(open|cast|more|back):([A-Za-z0-9_-]{1,100})(:r)?(?::q([0-9a-z]+))?$/i;
+const asianCallbackPattern = /^a:(open|cast|more|back):([A-Za-z0-9_-]{1,100})(?::c([A-Za-z0-9_-]{1,256}))?(:r)?(?::q([0-9a-z]+))?$/i;
 
 async function editAsianMessage(
   ctx: Context,
@@ -38,9 +39,11 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
     if (!match) return;
     const action = match[1]!;
     const slug = match[2]!;
-    const hasSearchResults = Boolean(match[3]);
+    const searchContext = match[3];
     const originalReply = replyToMessage(
-      decodeReplyMessageId(match[4]) ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
+      decodeSearchListContext(searchContext ?? "")?.replyToMessageId
+        ?? decodeReplyMessageId(match[5])
+        ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
     );
     let stage = "details";
     try {
@@ -54,12 +57,15 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
         stage = "format_result";
         await ctx.answerCallbackQuery();
         const caption = formatAsianCaption(details);
-        const keyboard = asianDetailsKeyboard(details, "main", true);
+        const keyboard = asianDetailsKeyboard(details, "main", searchContext);
         stage = "send_result";
         if (poster) {
           await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
         } else {
           await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: keyboard });
+        }
+        if (searchContext && ctx.callbackQuery.message) {
+          await ctx.deleteMessage().catch((error: unknown) => logSafeFailure("asian_callback.delete_search_list", error));
         }
         return;
       }
@@ -70,21 +76,21 @@ export function registerAsianCallbackHandlers(bot: Bot, config: AppConfig): void
         const main = formatAsianCaption(details, 100, 700);
         const cast = formatAsianCastCaption(credits?.cast ?? {}, Math.max(40, 1_020 - main.length - 2));
         await ctx.answerCallbackQuery();
-        await editAsianMessage(ctx, `${main}\n\n${cast}`, asianDetailsKeyboard(details, "cast", hasSearchResults), poster);
+        await editAsianMessage(ctx, `${main}\n\n${cast}`, asianDetailsKeyboard(details, "cast", searchContext), poster);
         return;
       }
 
       if (action === "back") {
         stage = "format_result";
         await ctx.answerCallbackQuery();
-        await editAsianMessage(ctx, formatAsianCaption(details), asianDetailsKeyboard(details, "main", hasSearchResults), poster);
+        await editAsianMessage(ctx, formatAsianCaption(details), asianDetailsKeyboard(details, "main", searchContext), poster);
         return;
       }
 
       const main = formatAsianCaption(details, 100, 700);
       const more = formatAsianMoreDetails(details, Math.max(40, 1_020 - main.length - 2));
       await ctx.answerCallbackQuery();
-      await editAsianMessage(ctx, `${main}\n\n${more}`, asianDetailsKeyboard(details, "more", hasSearchResults), poster);
+      await editAsianMessage(ctx, `${main}\n\n${more}`, asianDetailsKeyboard(details, "more", searchContext), poster);
     } catch (error) {
       logSafeFailure(`asian_callback.${action}.${stage}`, error);
       await ctx.answerCallbackQuery({ text: "Could not load this Asian title right now.", show_alert: true }).catch(() => undefined);

@@ -5,6 +5,7 @@ import { asianSearchKeyboard } from "../../asian-media/keyboards.js";
 import { getAsianMediaType } from "../../asian-media/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { replyToCurrentMessage } from "../../utils/reply-context.js";
+import { cacheSearchList, encodeSearchListContext } from "../../utils/search-list-context.js";
 
 export function parseAsianInlineQuery(raw: string): string | undefined {
   const match = /^\.a(?:\s+([\s\S]*))?$/i.exec(raw.trim());
@@ -27,10 +28,13 @@ export async function replyWithAsianSearch(ctx: Context, config: AppConfig, quer
       await ctx.reply("No matching Asian movie or drama was found. Try the original title or add the release year.", replyToCurrentMessage(ctx));
       return;
     }
+    const replyToMessageId = ctx.message?.message_id ?? ctx.channelPost?.message_id;
+    const searchContext = encodeSearchListContext({ source: "asian", ...(replyToMessageId ? { replyToMessageId } : {}) }, normalized);
+    cacheSearchList(searchContext, results);
     stage = "telegram_reply";
     await ctx.reply("Choose an Asian movie or drama:", {
       ...replyToCurrentMessage(ctx),
-      reply_markup: asianSearchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+      reply_markup: asianSearchKeyboard(results, replyToMessageId, searchContext),
     });
   } catch (error) {
     logSafeFailure(`asian_search.${stage}`, error);

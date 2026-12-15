@@ -8,6 +8,10 @@ import type { MediaKind } from "../../movie-data/types.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 
 export function registerStartHandler(bot: Bot, config: AppConfig): void {
+  bot.command("ping", async (ctx) => {
+    await ctx.reply("🟢 <b>MediaDex is online</b>\nThe bot is responding and ready.", { parse_mode: "HTML" });
+  });
+
   bot.command("start", async (ctx) => {
     const payload = ctx.match.trim();
     const parsed = /^details_(movie|tv)_(\d+)$/.exec(payload);

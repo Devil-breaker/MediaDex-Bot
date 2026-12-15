@@ -9,8 +9,9 @@ import {
 } from "../../manga-data/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { decodeReplyMessageId, replyToMessage } from "../../utils/reply-context.js";
+import { decodeSearchListContext } from "../../utils/search-list-context.js";
 
-const callbackPattern = /^mu:(open|more|related|back):(\d{1,15})(:r)?(?::q([0-9a-z]+))?$/i;
+const callbackPattern = /^mu:(open|more|related|back):(\d{1,15})(?::c([A-Za-z0-9_-]{1,256}))?(:r)?(?::q([0-9a-z]+))?$/i;
 
 async function editMangaMessage(ctx: Context, text: string, keyboard: ReturnType<typeof mangaDetailsKeyboard>, poster?: string): Promise<void> {
   const linkPreviewOptions = poster
@@ -52,9 +53,11 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
     if (!match) return;
     const action = match[1]!;
     const seriesId = Number(match[2]);
-    const hasSearchResults = Boolean(match[3]);
+    const searchContext = match[3];
     const originalReply = replyToMessage(
-      decodeReplyMessageId(match[4]) ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
+      decodeSearchListContext(searchContext ?? "")?.replyToMessageId
+        ?? decodeReplyMessageId(match[5])
+        ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
     );
     let stage = "mangaupdates_details";
     try {
@@ -62,11 +65,14 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
       const poster = getMangaPosterUrl(series);
       if (action === "open") {
         const caption = formatMangaCaption(series);
-        const keyboard = mangaDetailsKeyboard(series, "main", true);
+        const keyboard = mangaDetailsKeyboard(series, "main", searchContext);
         await ctx.answerCallbackQuery();
         stage = "send_result";
         if (poster) await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
         else await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: keyboard });
+        if (searchContext && ctx.callbackQuery.message) {
+          await ctx.deleteMessage().catch((error: unknown) => logSafeFailure("manga_callback.delete_search_list", error));
+        }
         return;
       }
 
@@ -85,7 +91,7 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
       }
       await ctx.answerCallbackQuery();
       stage = "edit_result";
-      await editMangaMessage(ctx, caption, mangaDetailsKeyboard(series, view, hasSearchResults), poster);
+      await editMangaMessage(ctx, caption, mangaDetailsKeyboard(series, view, searchContext), poster);
     } catch (error) {
       logSafeFailure(`manga_callback.${action}.${stage}`, error);
       await ctx.answerCallbackQuery({ text: "Could not load this title right now.", show_alert: true }).catch(() => undefined);

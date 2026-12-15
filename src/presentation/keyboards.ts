@@ -4,9 +4,9 @@ import { getReleaseLabel, getTitle, getYear } from "../movie-data/tmdb-client.js
 import { resultLabel } from "./format.js";
 import { encodeReplyMessageId } from "../utils/reply-context.js";
 
-export function detailsKeyboard(details: TmdbDetails, kind: MediaKind, view: "main" | "cast" | "more" = "main", hasSearchResults = false): InlineKeyboard {
+export function detailsKeyboard(details: TmdbDetails, kind: MediaKind, view: "main" | "cast" | "more" = "main", searchContext?: string): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  const resultsContext = hasSearchResults ? ":r" : "";
+  const resultsContext = searchContext ? `:c${searchContext}` : "";
   if (view === "main") {
     keyboard.text("Cast & Crew", `cast:${kind}:${details.id}${resultsContext}`).text("More Details", `more:${kind}:${details.id}${resultsContext}`);
   } else if (view === "cast") {
@@ -21,16 +21,18 @@ export function detailsKeyboard(details: TmdbDetails, kind: MediaKind, view: "ma
     ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.key)}`
     : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} ${year} official trailer`)}`;
   keyboard.url("Trailer", trailerUrl);
-  if (hasSearchResults) keyboard.row().text("← Search results", "results");
+  if (searchContext) keyboard.row().text("← Search results", `results:${searchContext}`);
   return keyboard;
 }
 
-export function searchKeyboard(results: TmdbSearchResult[], replyToMessageId?: number): InlineKeyboard {
+export function searchKeyboard(results: TmdbSearchResult[], replyToMessageId?: number, searchContext?: string): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  const replyContext = encodeReplyMessageId(replyToMessageId);
+  const replyContext = searchContext ? `:c${searchContext}` : encodeReplyMessageId(replyToMessageId);
   for (const result of results) {
     const label = resultLabel(result);
-    keyboard.text(label.slice(0, 60), `open:${result.kind}:${result.item.id}${replyContext}`).row();
+    const callbackData = `open:${result.kind}:${result.item.id}${replyContext}`;
+    const safeCallbackData = callbackData.length <= 64 ? callbackData : `open:${result.kind}:${result.item.id}${encodeReplyMessageId(replyToMessageId)}`;
+    keyboard.text(label.slice(0, 60), safeCallbackData).row();
   }
   return keyboard;
 }

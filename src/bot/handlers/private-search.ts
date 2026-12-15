@@ -5,6 +5,7 @@ import { searchTitles } from "../../movie-data/tmdb-client.js";
 import { searchKeyboard } from "../../presentation/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
 import { replyToCurrentMessage } from "../../utils/reply-context.js";
+import { cacheSearchList, encodeSearchListContext } from "../../utils/search-list-context.js";
 
 export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void {
   const handleSearch = async (ctx: Context, text: string, kind?: MediaKind): Promise<void> => {
@@ -23,10 +24,13 @@ export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void 
         await ctx.reply(`I couldn’t find a matching ${category}. Try adding the release year.`, replyToCurrentMessage(ctx));
         return;
       }
+      const replyToMessageId = ctx.message?.message_id ?? ctx.channelPost?.message_id;
+      const searchContext = encodeSearchListContext({ source: "tmdb", ...(kind ? { kind } : {}), ...(replyToMessageId ? { replyToMessageId } : {}) }, query);
+      cacheSearchList(searchContext, results);
       stage = "telegram_reply";
       await ctx.reply("Choose a title:", {
         ...replyToCurrentMessage(ctx),
-        reply_markup: searchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+        reply_markup: searchKeyboard(results, replyToMessageId, searchContext),
       });
     } catch (error) {
       logSafeFailure(`private_search.${stage}`, error);
