@@ -48,8 +48,8 @@ function makeOverlay(width: number, height: number, imdb?: string, rt?: string, 
   ];
   if (badges.length === 0) return undefined;
 
-  const labelScale = 2.9;
-  const scoreScale = 3.4;
+  const labelScale = 2.6;
+  const scoreScale = 3.0;
   const labelAdvance = 6 * labelScale;
   const scoreAdvance = 6 * scoreScale;
   const scoreGap = 12;
@@ -134,9 +134,9 @@ export default async function handler(request: IncomingMessage, response: Server
 
     // Telegram Android may crop tall photos to a square preview in chat. Put the complete
     // poster and rating strip inside a square canvas so neither is lost before opening it.
-    const size = 500;
-    const overlay = makeOverlay(size, 84, imdb, rt, mdl, mu);
-    const footerHeight = overlay ? 84 : 0;
+    const size = 540;
+    const overlay = makeOverlay(size, 78, imdb, rt, mdl, mu);
+    const footerHeight = overlay ? 78 : 0;
     const artworkHeight = size - footerHeight;
     const backdrop = await sharp(original)
       .resize(size, size, { fit: "cover" })
