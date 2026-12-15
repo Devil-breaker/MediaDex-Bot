@@ -4,13 +4,14 @@ import type { MediaKind } from "../../movie-data/types.js";
 import { searchTitles } from "../../movie-data/tmdb-client.js";
 import { searchKeyboard } from "../../presentation/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
+import { replyToCurrentMessage } from "../../utils/reply-context.js";
 
 export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void {
   const handleSearch = async (ctx: Context, text: string, kind?: MediaKind): Promise<void> => {
     const query = text.trim();
     if (query.length < 2) {
       const command = kind === "movie" ? "/m" : kind === "tv" ? "/s" : "/search";
-      await ctx.reply(`Add a title after the command, like <code>${command} Dune</code>.`, { parse_mode: "HTML" });
+      await ctx.reply(`Add a title after the command, like <code>${command} Dune</code>.`, { ...replyToCurrentMessage(ctx), parse_mode: "HTML" });
       return;
     }
 
@@ -19,14 +20,17 @@ export function registerPrivateSearchHandler(bot: Bot, config: AppConfig): void 
       const results = await searchTitles(query, config.tmdbApiKey, kind);
       if (results.length === 0) {
         const category = kind === "movie" ? "movie" : kind === "tv" ? "series" : "movie or series";
-        await ctx.reply(`I couldn’t find a matching ${category}. Try adding the release year.`);
+        await ctx.reply(`I couldn’t find a matching ${category}. Try adding the release year.`, replyToCurrentMessage(ctx));
         return;
       }
       stage = "telegram_reply";
-      await ctx.reply("Choose a title:", { reply_markup: searchKeyboard(results) });
+      await ctx.reply("Choose a title:", {
+        ...replyToCurrentMessage(ctx),
+        reply_markup: searchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+      });
     } catch (error) {
       logSafeFailure(`private_search.${stage}`, error);
-      await ctx.reply("Search is temporarily unavailable. Please try again shortly.");
+      await ctx.reply("Search is temporarily unavailable. Please try again shortly.", replyToCurrentMessage(ctx));
     }
   };
 

@@ -2,6 +2,7 @@ import type { Bot, Context } from "grammy";
 import { searchMangaTitles } from "../../manga-data/mangaupdates-client.js";
 import { mangaSearchKeyboard } from "../../manga-data/keyboards.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
+import { replyToCurrentMessage } from "../../utils/reply-context.js";
 
 export function parseMangaInlineQuery(raw: string): string | undefined {
   const match = /^\.m(?:\s+([\s\S]*))?$/i.exec(raw.trim());
@@ -11,7 +12,7 @@ export function parseMangaInlineQuery(raw: string): string | undefined {
 export async function replyWithMangaSearch(ctx: Context, query: string): Promise<void> {
   const normalized = query.trim();
   if (normalized.length < 2) {
-    await ctx.reply("Add a title after the command, like <code>/manga One Piece</code>.", { parse_mode: "HTML" });
+    await ctx.reply("Add a title after the command, like <code>/manga One Piece</code>.", { ...replyToCurrentMessage(ctx), parse_mode: "HTML" });
     return;
   }
 
@@ -19,14 +20,17 @@ export async function replyWithMangaSearch(ctx: Context, query: string): Promise
   try {
     const results = await searchMangaTitles(normalized);
     if (results.length === 0) {
-      await ctx.reply("No matching manga or novel was found. Try another title or add its publication year.");
+      await ctx.reply("No matching manga or novel was found. Try another title or add its publication year.", replyToCurrentMessage(ctx));
       return;
     }
     stage = "telegram_reply";
-    await ctx.reply("Choose a manga, manhwa, manhua, novel, or webtoon:", { reply_markup: mangaSearchKeyboard(results) });
+    await ctx.reply("Choose a manga, manhwa, manhua, novel, or webtoon:", {
+      ...replyToCurrentMessage(ctx),
+      reply_markup: mangaSearchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+    });
   } catch (error) {
     logSafeFailure(`manga_search.${stage}`, error);
-    await ctx.reply("Manga search is temporarily unavailable. Please try again shortly.");
+    await ctx.reply("Manga search is temporarily unavailable. Please try again shortly.", replyToCurrentMessage(ctx));
   }
 }
 

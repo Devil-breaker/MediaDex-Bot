@@ -6,8 +6,9 @@ import { castCaption, formatDetailCaption, formatMoreDetails, getPoster } from "
 import { detailsKeyboard } from "../../presentation/keyboards.js";
 import type { MediaKind } from "../../movie-data/types.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
+import { decodeReplyMessageId, replyToMessage } from "../../utils/reply-context.js";
 
-const callbackPattern = /^(open|cast|more|back):(movie|tv):(\d+)$/;
+const callbackPattern = /^(open|cast|more|back):(movie|tv):(\d+)(:r)?(?::q([0-9a-z]+))?$/i;
 
 export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
   bot.callbackQuery(callbackPattern, async (ctx) => {
@@ -16,6 +17,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
     const action = match[1]!;
     const kind = match[2] as MediaKind;
     const id = Number(match[3]);
+    const hasSearchResults = Boolean(match[4]);
     try {
       // Existing photo captions already contain the generated rating badge. Only fetch ratings
       // when opening a fresh result or when building a link preview for a text message.
@@ -25,6 +27,9 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         needsRatings ? getRatings(id, kind, config.mdblistApiKey) : Promise.resolve([]),
       ]);
       const poster = getPoster(details, kind, ratings);
+      const originalReply = replyToMessage(
+        decodeReplyMessageId(match[5]) ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
+      );
       const linkPreviewOptions = poster
         ? { url: poster, prefer_large_media: true, show_above_text: true }
         : { is_disabled: true };
@@ -33,9 +38,9 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         await ctx.answerCallbackQuery();
         const caption = formatDetailCaption(details, kind);
         if (poster) {
-          await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind) });
+          await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", true) });
         } else {
-          await ctx.reply(caption, { parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind) });
+          await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: detailsKeyboard(details, kind, "main", true) });
         }
         return;
       }
@@ -44,7 +49,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         const main = formatDetailCaption(details, kind, 100, 700);
         const cast = castCaption(details, Math.max(20, 1_020 - main.length - 2));
         const caption = `${main}\n\n${cast}`;
-        const keyboard = detailsKeyboard(details, kind, "cast");
+        const keyboard = detailsKeyboard(details, kind, "cast", hasSearchResults);
         await ctx.answerCallbackQuery();
         if (ctx.callbackQuery.message?.photo) {
           await ctx.editMessageCaption({ caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
@@ -58,7 +63,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
 
       if (action === "back") {
         const caption = formatDetailCaption(details, kind);
-        const keyboard = detailsKeyboard(details, kind);
+        const keyboard = detailsKeyboard(details, kind, "main", hasSearchResults);
         await ctx.answerCallbackQuery();
         if (ctx.callbackQuery.message?.photo) {
           await ctx.editMessageCaption({ caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
@@ -78,7 +83,7 @@ export function registerCallbackHandlers(bot: Bot, config: AppConfig): void {
         })
         : undefined;
       const moreDetails = formatMoreDetails(details, kind, Math.max(20, 1_020 - main.length - 2), aggregateCredits?.crew);
-      const keyboard = detailsKeyboard(details, kind, "more");
+      const keyboard = detailsKeyboard(details, kind, "more", hasSearchResults);
       const content = `${main}\n\n${moreDetails}`;
       await ctx.answerCallbackQuery();
       if (ctx.callbackQuery.message?.photo) {

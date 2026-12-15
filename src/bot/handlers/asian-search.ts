@@ -4,6 +4,7 @@ import { searchAsianTitles } from "../../asian-media/kuryana-client.js";
 import { asianSearchKeyboard } from "../../asian-media/keyboards.js";
 import { getAsianMediaType } from "../../asian-media/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
+import { replyToCurrentMessage } from "../../utils/reply-context.js";
 
 export function parseAsianInlineQuery(raw: string): string | undefined {
   const match = /^\.a(?:\s+([\s\S]*))?$/i.exec(raw.trim());
@@ -13,7 +14,7 @@ export function parseAsianInlineQuery(raw: string): string | undefined {
 export async function replyWithAsianSearch(ctx: Context, config: AppConfig, query: string): Promise<void> {
   const normalized = query.trim();
   if (normalized.length < 2) {
-    await ctx.reply("Add a title after the command, like <code>/a Parasite</code>.", { parse_mode: "HTML" });
+    await ctx.reply("Add a title after the command, like <code>/a Parasite</code>.", { ...replyToCurrentMessage(ctx), parse_mode: "HTML" });
     return;
   }
 
@@ -23,14 +24,17 @@ export async function replyWithAsianSearch(ctx: Context, config: AppConfig, quer
       .filter((result) => getAsianMediaType(result.type))
       .slice(0, 8);
     if (results.length === 0) {
-      await ctx.reply("No matching Asian movie or drama was found. Try the original title or add the release year.");
+      await ctx.reply("No matching Asian movie or drama was found. Try the original title or add the release year.", replyToCurrentMessage(ctx));
       return;
     }
     stage = "telegram_reply";
-    await ctx.reply("Choose an Asian movie or drama:", { reply_markup: asianSearchKeyboard(results) });
+    await ctx.reply("Choose an Asian movie or drama:", {
+      ...replyToCurrentMessage(ctx),
+      reply_markup: asianSearchKeyboard(results, ctx.message?.message_id ?? ctx.channelPost?.message_id),
+    });
   } catch (error) {
     logSafeFailure(`asian_search.${stage}`, error);
-    await ctx.reply("Asian search is temporarily unavailable. Please try again shortly.");
+    await ctx.reply("Asian search is temporarily unavailable. Please try again shortly.", replyToCurrentMessage(ctx));
   }
 }
 

@@ -1,6 +1,7 @@
 import { InlineKeyboard } from "grammy";
 import { mangaResultLabel } from "./presentation.js";
 import type { MangaSeries } from "./types.js";
+import { encodeReplyMessageId } from "../utils/reply-context.js";
 
 export type MangaView = "main" | "more" | "related";
 
@@ -16,22 +17,26 @@ function mangaUpdatesUrl(series: MangaSeries): string {
   return `https://www.mangaupdates.com/series/${series.series_id}`;
 }
 
-export function mangaSearchKeyboard(results: MangaSeries[]): InlineKeyboard {
+export function mangaSearchKeyboard(results: MangaSeries[], replyToMessageId?: number): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  for (const result of results) keyboard.text(mangaResultLabel(result).slice(0, 60), `mu:open:${result.series_id}`).row();
+  const replyContext = encodeReplyMessageId(replyToMessageId);
+  for (const result of results) keyboard.text(mangaResultLabel(result).slice(0, 60), `mu:open:${result.series_id}${replyContext}`).row();
   return keyboard;
 }
 
-export function mangaDetailsKeyboard(series: MangaSeries, view: MangaView = "main"): InlineKeyboard {
+export function mangaDetailsKeyboard(series: MangaSeries, view: MangaView = "main", hasSearchResults = false): InlineKeyboard {
   const keyboard = new InlineKeyboard();
+  const resultsContext = hasSearchResults ? ":r" : "";
   if (view === "main") {
-    keyboard.text("More Details", `mu:more:${series.series_id}`).text("Related Titles", `mu:related:${series.series_id}`);
+    keyboard.text("More Details", `mu:more:${series.series_id}${resultsContext}`).text("Related Titles", `mu:related:${series.series_id}${resultsContext}`);
   } else if (view === "more") {
-    keyboard.text("← Back", `mu:back:${series.series_id}`).text("Related Titles", `mu:related:${series.series_id}`);
+    keyboard.text("← Back", `mu:back:${series.series_id}${resultsContext}`).text("Related Titles", `mu:related:${series.series_id}${resultsContext}`);
   } else {
-    keyboard.text("← Back", `mu:back:${series.series_id}`).text("More Details", `mu:more:${series.series_id}`);
+    keyboard.text("← Back", `mu:back:${series.series_id}${resultsContext}`).text("More Details", `mu:more:${series.series_id}${resultsContext}`);
   }
-  return keyboard.url("MangaUpdates ↗", mangaUpdatesUrl(series));
+  keyboard.url("MangaUpdates ↗", mangaUpdatesUrl(series));
+  if (hasSearchResults) keyboard.row().text("← Search results", "results");
+  return keyboard;
 }
 
 export function mangaInlineKeyboard(series: MangaSeries): InlineKeyboard {

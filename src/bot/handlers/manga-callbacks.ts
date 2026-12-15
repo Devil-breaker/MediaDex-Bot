@@ -8,8 +8,9 @@ import {
   getMangaPosterUrl,
 } from "../../manga-data/presentation.js";
 import { logSafeFailure } from "../../utils/safe-log.js";
+import { decodeReplyMessageId, replyToMessage } from "../../utils/reply-context.js";
 
-const callbackPattern = /^mu:(open|more|related|back):(\d{1,15})$/;
+const callbackPattern = /^mu:(open|more|related|back):(\d{1,15})(:r)?(?::q([0-9a-z]+))?$/i;
 
 async function editMangaMessage(ctx: Context, text: string, keyboard: ReturnType<typeof mangaDetailsKeyboard>, poster?: string): Promise<void> {
   const linkPreviewOptions = poster
@@ -51,17 +52,21 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
     if (!match) return;
     const action = match[1]!;
     const seriesId = Number(match[2]);
+    const hasSearchResults = Boolean(match[3]);
+    const originalReply = replyToMessage(
+      decodeReplyMessageId(match[4]) ?? ctx.callbackQuery.message?.reply_to_message?.message_id,
+    );
     let stage = "mangaupdates_details";
     try {
       const series = await getMangaDetails(seriesId);
       const poster = getMangaPosterUrl(series);
       if (action === "open") {
         const caption = formatMangaCaption(series);
-        const keyboard = mangaDetailsKeyboard(series);
+        const keyboard = mangaDetailsKeyboard(series, "main", true);
         await ctx.answerCallbackQuery();
         stage = "send_result";
-        if (poster) await ctx.replyWithPhoto(poster, { caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
-        else await ctx.reply(caption, { parse_mode: "MarkdownV2", reply_markup: keyboard });
+        if (poster) await ctx.replyWithPhoto(poster, { ...originalReply, caption, parse_mode: "MarkdownV2", reply_markup: keyboard });
+        else await ctx.reply(caption, { ...originalReply, parse_mode: "MarkdownV2", reply_markup: keyboard });
         return;
       }
 
@@ -80,7 +85,7 @@ export function registerMangaCallbackHandlers(bot: Bot): void {
       }
       await ctx.answerCallbackQuery();
       stage = "edit_result";
-      await editMangaMessage(ctx, caption, mangaDetailsKeyboard(series, view), poster);
+      await editMangaMessage(ctx, caption, mangaDetailsKeyboard(series, view, hasSearchResults), poster);
     } catch (error) {
       logSafeFailure(`manga_callback.${action}.${stage}`, error);
       await ctx.answerCallbackQuery({ text: "Could not load this title right now.", show_alert: true }).catch(() => undefined);
