@@ -47,20 +47,23 @@ export function registerStartHandler(bot: Bot, config: AppConfig): void {
   bot.command("help", async (ctx) => {
     const username = escapeHtml(config.botUsername ? `@${config.botUsername}` : "@your_bot");
     await ctx.reply(
-      `<b>Search commands</b>\n\n` +
-      `<code>/search Dune</code>  Search movies and series\n` +
-      `<code>/m Dune</code>       Search movies only\n` +
-      `<code>/s Dune</code>       Search series only\n` +
-      `<code>/a Parasite</code>  Search Asian movies and dramas\n\n` +
-      `<code>/manga One Piece</code> Search manga, manhwa, manhua, webtoons, and novels\n\n` +
+      `<blockquote><b>MediaDex Help</b>\n\n` +
+      `<b>Movies &amp; series</b>\n` +
+      `• <code>/search &lt;title&gt;</code> — Search movies and series\n` +
+      `• <code>/m &lt;title&gt;</code> — Search movies only\n` +
+      `• <code>/s &lt;title&gt;</code> — Search series only\n\n` +
+      `<b>Asian movies &amp; dramas</b>\n` +
+      `• <code>/a &lt;title&gt;</code> — Search Asian titles\n\n` +
+      `<b>Manga &amp; novels</b>\n` +
+      `• <code>/manga &lt;title&gt;</code> — Search manga, manhwa, manhua, webtoons, and novels\n\n` +
       `<b>Inline search</b>\n` +
-      `Movies and series: <code>${username} Dune</code>\n` +
-      `Asian titles: <code>${username} .a Parasite</code>\nChoose a result to send.\n\n` +
-      `Manga and novels: <code>${username} .m One Piece</code>\n\n` +
-      `<b>Explore a result</b>\n` +
-      `Use Cast &amp; Crew or More Details to expand the result. Trailer opens a YouTube search.\n\n` +
-      `Use <code>/a</code> or <code>.a</code> for Asian titles (MyDramaList), and <code>/manga</code> or <code>.m</code> for comics and novels (MangaUpdates).\n\n` +
-      `Send a command with a title to search. Plain text messages are ignored.`,
+      `Movies &amp; series: <code>${username} Dune</code>\n` +
+      `Asian titles: <code>${username} .a Parasite</code>\n` +
+      `Manga &amp; novels: <code>${username} .m One Piece</code>\n` +
+      `Type the example in any chat, then choose a result to send.\n\n` +
+      `<b>Result buttons</b>\n` +
+      `Use the buttons below a result to browse its cast, more details, related titles, or trailer when available.\n\n` +
+      `Send a command followed by a title to search. Plain text messages are ignored.</blockquote>`,
       { parse_mode: "HTML", link_preview_options: { is_disabled: true } },
     );
   });
